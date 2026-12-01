@@ -1,6 +1,8 @@
 import { DEFAULT_SERVICE, services } from 'Api/index';
 import webvtt from 'node-webvtt';
 
+import { normalizeVtt, resolveStoryboardPart } from './normalize';
+
 export interface VTTItem {
   start: number
   end: number
@@ -32,14 +34,14 @@ export const vttLoader = async (url: string, isOffline?: boolean) => {
 export const storyboardParser = async (storyboardUrl: string): Promise<VTTItem[]> => {
   const storyboardData = await vttLoader(storyboardUrl);
   const result: VTTItem[] = [];
-  const parsedStoryboard = webvtt.parse(storyboardData) as ParsedVTTResult;
+  const parsedStoryboard = webvtt.parse(normalizeVtt(storyboardData)) as ParsedVTTResult;
 
   if (parsedStoryboard.valid) {
     parsedStoryboard.cues.forEach(({ start, end, text }) => {
       result.push({
         start,
         end,
-        part: text,
+        part: resolveStoryboardPart(text, storyboardUrl),
       });
     });
   }

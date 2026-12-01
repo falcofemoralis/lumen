@@ -1,4 +1,12 @@
 /* eslint-disable max-len */
+import {
+  getExternalSeasons,
+  getExternalStreamsByEpisodeId,
+  getExternalStreamsByVoice,
+  getExternalVoices,
+  isExternalVoice,
+  setCinemarUserAgent,
+} from 'Api/Cinemar';
 import { ApiInterface, ApiInterfaceConfig, ApiServiceType } from 'Api/type';
 import * as Device from 'expo-device';
 import { t } from 'i18n/translate';
@@ -1081,6 +1089,9 @@ const RezkaApi: RezkaApiInterface = {
         }
       }
 
+      // voices the provider lacks, borrowed from kinogo - see `Api/Cinemar`
+      film.voices.push(...getExternalVoices(film));
+
       const { seasons = [] } = voices.find(({ isActive }) => isActive) ?? {};
       film.hasSeasons = seasons.length > 0;
       film.hasVoices = film.voices.length > 1;
@@ -1220,6 +1231,12 @@ const RezkaApi: RezkaApiInterface = {
   },
 
   async getFilmSeasons(film, voice) {
+    if (isExternalVoice(voice)) {
+      setCinemarUserAgent(this.getConfig('userAgentNew'));
+
+      return getExternalSeasons(film, voice);
+    }
+
     const { id: filmId } = film;
     const { id: voiceId } = voice;
 
@@ -1245,6 +1262,12 @@ const RezkaApi: RezkaApiInterface = {
   },
 
   async getFilmStreamsByVoice(film, voice) {
+    if (isExternalVoice(voice)) {
+      setCinemarUserAgent(this.getConfig('userAgentNew'));
+
+      return getExternalStreamsByVoice(film, voice);
+    }
+
     const { id: filmId } = film;
     const {
       id: voiceId,
@@ -1278,6 +1301,12 @@ const RezkaApi: RezkaApiInterface = {
   },
 
   async getFilmStreamsByEpisodeId(film, voice, seasonId, episodeId){
+    if (isExternalVoice(voice)) {
+      setCinemarUserAgent(this.getConfig('userAgentNew'));
+
+      return getExternalStreamsByEpisodeId(film, voice, seasonId, episodeId);
+    }
+
     const { id: filmId } = film;
     const { id: voiceId } = voice;
 
@@ -1305,6 +1334,11 @@ const RezkaApi: RezkaApiInterface = {
   },
 
   async saveWatch(film, voice) {
+    // the provider knows nothing of a borrowed voice
+    if (isExternalVoice(voice)) {
+      return;
+    }
+
     const { id: filmId } = film;
     const { id: voiceId } = voice;
 
