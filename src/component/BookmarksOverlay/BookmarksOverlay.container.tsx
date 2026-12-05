@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useConfigContext } from 'Context/ConfigContext';
 import { useServiceContext } from 'Context/ServiceContext';
-import { useLocalBookmarks } from 'Hooks/useLocalLibrary';
 import { useBookmarkLibrary } from 'Hooks/useBookmarkLibrary';
 import { bookmarkFilmIdentity, matchingBookmarkIds } from 'Util/LocalLibrary/identity';
 import { toggleBookmark as toggleCachedBookmark } from 'Util/LocalLibrary/logic';
@@ -50,9 +49,8 @@ export const BookmarksOverlayContainer = ({
 }: BookmarksOverlayContainerProps) => {
   const { currentService } = useServiceContext();
   const { isTV, isLocalLibrary } = useConfigContext();
-  const localBookmarks = useLocalBookmarks();
   const bookmarkLibrary = useBookmarkLibrary();
-  const rememberedIds = matchingBookmarkIds(bookmarkLibrary, filmToFilmCard(film));
+  const rememberedIds = isLocalLibrary ? [] : matchingBookmarkIds(bookmarkLibrary, filmToFilmCard(film));
   const rememberedNativeId = rememberedIds.flatMap(id => bookmarkFilmIdentity(bookmarkLibrary.films[id]).sources)
     .find(source => source.source === ContentSource.REZKA && source.nativeId)?.nativeId;
   const queryClient = useQueryClient();
@@ -194,8 +192,8 @@ export const BookmarksOverlayContainer = ({
 
   const prepareItems = () => {
     if (isLocalLibrary) {
-      const memberships = new Set(getLocalBookmarksForFilm(localBookmarks, film.libraryId ?? film.id, filmToFilmCard(film)).filter(item => item.isBookmarked).map(item => item.id));
-      return localBookmarks.categories.map((category) => ({
+      const memberships = new Set(getLocalBookmarksForFilm(bookmarkLibrary, film.libraryId ?? film.id, filmToFilmCard(film)).filter(item => item.isBookmarked).map(item => item.id));
+      return bookmarkLibrary.categories.map((category) => ({
         label: `${category.title} (${category.filmIds.length})`,
         value: category.id,
         isChecked: overrides[category.id]?.isChecked ?? memberships.has(category.id),

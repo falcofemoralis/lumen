@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { equalCloudSyncData } from 'Util/CloudSync/equality';
 import { PLAYER_SCREEN } from 'Navigation/navigationRoutes';
 import { navigationRef } from 'Util/Navigation';
@@ -49,6 +50,7 @@ import {
 } from 'Util/CloudSync/validation';
 
 const SYNC_DEBOUNCE_MS = 1500;
+const REMOTE_SYNC_INTERVAL_MS = 30_000;
 
 interface CloudSyncContextInterface extends CloudSyncStatus {
   connect: () => Promise<void>;
@@ -98,7 +100,7 @@ export const CloudSyncProvider = ({
   const syncInProgressRef = useRef(false);
   const pendingSyncRef = useRef(false);
   const syncGenerationRef = useRef(0);
-  const syncNowRef = useRef<() => Promise<void>>(async () => {});
+  const syncNowRef = useRef<(background?: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
     const currentUser = GoogleOneTapSignIn.getCurrentUser();
@@ -127,7 +129,7 @@ export const CloudSyncProvider = ({
     setAuthChecked(true);
   }, []);
 
-  const syncNow = useCallback(async () => {
+  const syncNow = useCallback(async (background = false) => {
     if (
       !isInternetAvailable ||
       syncInProgressRef.current ||
@@ -144,7 +146,7 @@ export const CloudSyncProvider = ({
     pendingSyncRef.current = false;
     syncInProgressRef.current = true;
     const syncGeneration = syncGenerationRef.current;
-    setSyncing(true);
+    if (!background) setSyncing(true);
     setLastError(null);
 
     const isSyncGenerationCurrent = (): boolean => {
@@ -188,6 +190,7 @@ export const CloudSyncProvider = ({
         }
 
         let remoteMergedState: CloudSyncState | null = null;
+        const remoteStates = new Map<string, CloudSyncState>();
 
         for (const remoteFile of remoteFiles) {
           const remote =
@@ -199,6 +202,7 @@ export const CloudSyncProvider = ({
             );
           }
 
+          remoteStates.set(remoteFile.id, remote.payload);
           remoteMergedState = remoteMergedState
             ? mergeCloudSyncState(
                 remoteMergedState,
@@ -229,9 +233,8 @@ export const CloudSyncProvider = ({
         const shouldRestoreMergedState =
           !equalCloudSyncData(mergedState, latestLocalState);
 
-        saveCloudSyncState(mergedState);
-
         if (shouldRestoreMergedState) {
+          saveCloudSyncState(mergedState);
           restoreCloudSyncState(mergedState);
         }
 
@@ -255,6 +258,9 @@ export const CloudSyncProvider = ({
         const replicaFiles = remoteFiles.filter(
           file => file.name === replicaFileName
         );
+
+        if (replicaFiles.length > 0 && replicaFiles.every(file =>
+          equalCloudSyncData(remoteStates.get(file.id), mergedState))) break;
 
         if (replicaFiles.length === 0) {
           await uploadCloudFile(
@@ -424,6 +430,21 @@ export const CloudSyncProvider = ({
 
     void syncNow();
   }, [authChecked, connected, isInternetAvailable, syncNow]);
+
+  useEffect(() => {
+    if (!authChecked || !connected || !isInternetAvailable) return;
+    const checkRemote = () => {
+      if (AppState.currentState === 'active') void syncNowRef.current(true);
+    };
+    const interval = setInterval(checkRemote, REMOTE_SYNC_INTERVAL_MS);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') checkRemote();
+    });
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [authChecked, connected, isInternetAvailable]);
 
   useEffect(() => {
     return () => {

@@ -13,7 +13,7 @@ const pathFor = (link: string): string => {
 };
 const idTypes = { imdb: UnifiedExternalIdType.IMDB, tmdb: UnifiedExternalIdType.TMDB, kinopoisk: UnifiedExternalIdType.KINOPOISK };
 
-export const bookmarkFilmIdentity = (card: FilmCardInterface): UnifiedFilm => {
+export const bookmarkFilmIdentity = (card: FilmCardInterface, registered = getRegisteredUnifiedFilm(card.link)): UnifiedFilm => {
   const source = sourceForLink(card.link);
   const prefix = source + ':';
   const nativeId = card.id.startsWith(prefix) ? card.id.slice(prefix.length)
@@ -24,7 +24,7 @@ export const bookmarkFilmIdentity = (card: FilmCardInterface): UnifiedFilm => {
     ? [{ type: idTypes[key as keyof typeof idTypes], value }] : []);
   const external = card.id.match(/^EXTERNAL:(IMDB|TMDB|KINOPOISK|ANILIST|MAL):(.+)$/);
   if (external && !externalIds.some(id => id.type === external[1])) externalIds.push({ type: external[1] as UnifiedExternalIdType, value: external[2] });
-  const sources = [...(card.sources ?? []), ...(getRegisteredUnifiedFilm(card.link)?.sources ?? []),
+  const sources = [...(card.sources ?? []), ...(registered?.sources ?? []),
     { source, link: card.link, nativeId, externalIds }];
   return {
     id: card.id, title: card.title, originalTitle: card.originalTitle, type: card.type, poster: card.poster,
@@ -47,12 +47,20 @@ const canonicalLinks = (film: UnifiedFilm): UnifiedFilm => ({
 });
 type Index = { aliases: Map<string, Set<string>>; films: Map<string, UnifiedFilm> };
 const indexes = new WeakMap<LocalBookmarksBlob, Index>();
+const indexedCards = new WeakMap<FilmCardInterface, { registered?: UnifiedFilm; film: UnifiedFilm; keys: string[] }>();
 const getIndex = (blob: LocalBookmarksBlob): Index => {
   const known = indexes.get(blob); if (known) return known;
   const aliases = new Map<string, Set<string>>(), films = new Map<string, UnifiedFilm>();
   for (const [id, card] of Object.entries(blob.films)) {
-    const identity = bookmarkFilmIdentity(card); films.set(id, canonicalLinks(identity));
-    for (const key of keysFor(identity)) {
+    const registered = getRegisteredUnifiedFilm(card.link);
+    let entry = indexedCards.get(card);
+    if (!entry || entry.registered !== registered) {
+      const identity = bookmarkFilmIdentity(card, registered);
+      entry = { registered, film: canonicalLinks(identity), keys: keysFor(identity) };
+      indexedCards.set(card, entry);
+    }
+    films.set(id, entry.film);
+    for (const key of entry.keys) {
       if (!aliases.has(key)) aliases.set(key, new Set());
       aliases.get(key)!.add(id);
     }

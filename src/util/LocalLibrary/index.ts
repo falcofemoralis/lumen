@@ -266,7 +266,8 @@ export const toggleLocalBookmark = (
     return;
   }
 
-  const deletedIds = category.filmIds.filter(id => !updatedCategory.filmIds.includes(id));
+  const remainingIds = new Set(updatedCategory.filmIds);
+  const deletedIds = category.filmIds.filter(id => !remainingIds.has(id));
   const filmId = isBookmarked ? updatedCategory.filmIds[0] : undefined;
   const film = filmId ? updatedBlob.films[filmId] : undefined;
   const position = Math.min(-Date.now(), lastBookmarkInsertionRank - 1);

@@ -1,3 +1,5 @@
+import { withDeadline } from '../../source/request';
+import { fetchTextResponse } from '../Request/textTransport';
 import {
   GoogleOneTapSignIn,
 } from 'react-native-nitro-google-signin';
@@ -11,8 +13,11 @@ import {
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 
+const DRIVE_TIMEOUT_MS = 20_000;
+const DRIVE_TIMEOUT_MESSAGE = 'Google Drive did not respond in time.';
+
 const getAccessToken = async (): Promise<string> => {
-  const result = await GoogleOneTapSignIn.getTokens();
+  const result = await withDeadline(GoogleOneTapSignIn.getTokens(), DRIVE_TIMEOUT_MS, DRIVE_TIMEOUT_MESSAGE);
 
   if (!result.accessToken) {
     throw new Error('Google Drive access token is unavailable.');
@@ -25,10 +30,10 @@ const driveRequest = async (
   url: string,
   init: RequestInit = {},
   retry = true
-): Promise<Response> => {
+): Promise<string> => {
   const token = await getAccessToken();
 
-  const response = await fetch(url, {
+  const { response, text } = await fetchTextResponse(url, {
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -37,21 +42,20 @@ const driveRequest = async (
         : {}),
       ...(init.headers ?? {}),
     },
-  });
+  }, DRIVE_TIMEOUT_MS, DRIVE_TIMEOUT_MESSAGE);
 
   if (response.status === 401 && retry) {
-    await GoogleOneTapSignIn.clearCachedAccessToken(token);
+    await withDeadline(GoogleOneTapSignIn.clearCachedAccessToken(token), DRIVE_TIMEOUT_MS, DRIVE_TIMEOUT_MESSAGE);
     return driveRequest(url, init, false);
   }
 
   if (!response.ok) {
-    const body = await response.text().catch(() => '');
     throw new Error(
-      `Google Drive request failed (${response.status}): ${body || response.statusText}`
+      `Google Drive request failed (${response.status}): ${text || response.statusText}`
     );
   }
 
-  return response;
+  return text;
 };
 
 export const requestGoogleDriveScope = async (): Promise<void> => {
@@ -81,7 +85,7 @@ export const listCloudFiles = async (): Promise<DriveFile[]> => {
       `${DRIVE_API}/files?q=${query}&spaces=appDataFolder&fields=nextPageToken,files(id,name,modifiedTime)${pageTokenQuery}`
     );
 
-    const data = (await response.json()) as {
+    const data = JSON.parse(response) as {
       files?: DriveFile[];
       nextPageToken?: string;
     };
@@ -145,7 +149,7 @@ export const downloadCloudFile = async <T>(
     `${DRIVE_API}/files/${encodeURIComponent(fileId)}?alt=media`
   );
 
-  return response.json() as Promise<T>;
+  return JSON.parse(response) as T;
 };
 
 export const uploadCloudFile = async <T>(
@@ -179,7 +183,7 @@ export const uploadCloudFile = async <T>(
     }
   );
 
-  return response.json() as Promise<DriveFile>;
+  return JSON.parse(response) as DriveFile;
 };
 
 export const updateCloudFile = async <T>(
@@ -194,7 +198,7 @@ export const updateCloudFile = async <T>(
     }
   );
 
-  return response.json() as Promise<DriveFile>;
+  return JSON.parse(response) as DriveFile;
 };
 
 
