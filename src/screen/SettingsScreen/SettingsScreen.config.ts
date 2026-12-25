@@ -172,6 +172,7 @@ export const SCROLL_TOP_BUTTON_CORNER_TV_OPTIONS = [
 export const APP_LANGUAGE_OPTIONS = [
   { value: 'uk', label: 'Українська' },
   { value: 'en', label: 'English' },
+  { value: 'es', label: 'Español' },
   { value: 'ru', label: 'Русский' },
 ];
 
