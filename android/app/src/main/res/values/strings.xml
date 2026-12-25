@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Lumen</string>
+    <!-- Under the search box, and in the system's list of searchable apps. -->
+    <string name="tv_search_hint">Search for films and series</string>
+    <string name="tv_search_description">Films and series available in the app</string>
+</resources>

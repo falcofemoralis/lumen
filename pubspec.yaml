@@ -1,0 +1,39 @@
+name: lumen
+description: "Lumen, a client for Rezka on Android phones and Android TV."
+publish_to: 'none'
+version: 2.0.0+27
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  cached_network_image: ^4.1.2
+  crypto: ^3.0.8
+  device_info_plus: ^13.3.0
+  dio: ^5.11.1
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  html: ^0.15.8
+  lucide_icons_flutter: 4.0.5
+  material_ui: ^1.1.0
+  mmkv: ^2.5.0
+  package_info_plus: ^10.2.2
+  path_provider: ^2.1.7
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/i18n/
+    - assets/images/
+  fonts:
+    - family: LumenIcons
+      fonts:
+        - asset: assets/fonts/LumenIcons.ttf

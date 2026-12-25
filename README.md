@@ -1,6 +1,8 @@
-# Lumen app
+<img src="./assets/images/app-icon-all.png" width="96" alt="" />
 
-Lumen App is an application to view films on TV and Mobile. This application is unofficial and the administration of the rezka site has nothing to do with it!
+# Lumen
+
+Lumen is an application to view films on TV and Mobile. This application is unofficial and the administration of the rezka site has nothing to do with it!
 
 ## Features
 
@@ -13,7 +15,7 @@ Lumen App is an application to view films on TV and Mobile. This application is 
 And more!
 
 ##  Compatibility
-Lumen app requires Android 7.0 or above and it should work on any android device:
+Lumen requires Android 7.0 or above and it should work on any Android device:
 
 - Mobile phones, Tablets
 - Android TVs & Google TVs
@@ -35,6 +37,21 @@ See [issues](https://github.com/falcofemoralis/lumen/issues)
 |<img src="https://github.com/user-attachments/assets/b4670fe4-a0dd-4c42-8346-a99887b04ca0" width="100%" />|<img src="https://github.com/user-attachments/assets/5e0928c1-7ea9-48ce-ac12-3ee584eb5218" width="100%" />
 |<img src="https://github.com/user-attachments/assets/74c3462e-fdd4-49a2-a9b4-3655e6b3e239" width="50%" />|<img src="https://github.com/user-attachments/assets/200036d9-6ee6-4eb8-a275-7d02bb5b80c0" width="100%" />
 |<img src="https://github.com/user-attachments/assets/d622d6e4-686c-47f0-8d9a-03c1ba73cb2a" width="50%" />|<img src="https://github.com/user-attachments/assets/2ba0f076-0a58-43cd-b97e-428ff0312677" width="100%" />
+
+## Development
+
+Lumen is written in [Flutter](https://flutter.dev); the player, the downloads and the Android TV integration are native (Kotlin, [Media3](https://github.com/androidx/media)).
+
+You need the Flutter SDK, the Android SDK and Node.js (only for the scripts below, there is nothing to install):
+
+|Command|What it does|
+|---|---|
+|`npm start`|Runs the app on the connected device|
+|`npm run lint:check`, `npm test`|Checks the code, runs the tests|
+|`npm run build`|Builds an APK for each architecture and a universal one|
+|`npm run sign`|Signs them with `lumen.keystore` and puts them in `dist/`, see [.env.example](./.env.example)|
+
+`tool/make_icons.py` makes the app's icons from `tool/icon`.
 
 ## License
 
