@@ -61,7 +61,16 @@ class LumenHttp {
   );
 
   static bool _isBotCheckCookie(String name) =>
-      Cloudflare.isCloudflareCookie(name) || name.contains('anubis');
+      Cloudflare.isCloudflareCookie(name) || Anubis.isAnubisCookie(name);
+
+  /// Forgets every bot check that was passed, on every host: the next request goes through
+  /// them again. The accounts stay signed in.
+  Future<void> resetBotChecks({required List<CookieJar> jars}) async {
+    for (final CookieJar jar in jars) {
+      jar.removeWhere(_isBotCheckCookie);
+    }
+    await cloudflare.forget();
+  }
 
   /// A bot check is passed once per device and its clearance lands in the main jar;
   /// another jar (second account) only holds a session, so it borrows the clearances.
@@ -113,7 +122,7 @@ class LumenHttp {
       );
     }
 
-    cookieJar.absorb(hostname, response.headers['set-cookie'] ?? const []);
+    cookieJar.absorb(hostname, _withoutLateRemovals(response, hostname, cookieJar, cookie));
 
     final Uri? target = _redirectTarget(url, response);
     if (target != null && redirects < _maxRedirects) {
@@ -146,7 +155,14 @@ class LumenHttp {
             retried: true,
           );
 
-      if (Anubis.isChallenge(text) && await anubis.solve(url, text, userAgent)) {
+      if (Anubis.isChallenge(text) && 
+          await anubis.solve(
+            url,
+            text,
+            userAgent,
+            sentCookies: cookie,
+            setCookies: response.headers['set-cookie'] ?? const [],
+          )) {
         return resend(headers);
       }
       if (Cloudflare.isChallenge(text, response.statusCode ?? 0, response.headers.value('cf-mitigated')) &&
@@ -158,6 +174,27 @@ class LumenHttp {
       }
     }
     return response;
+  }
+
+  /// The cookies [response] sets. The site removes a clearance it refuses, but by then another
+  /// request may have earned a new one: only the one that was sent is to go.
+  static List<String> _withoutLateRemovals(
+    Response<String> response,
+    String hostname,
+    CookieJar jar,
+    String sentCookies,
+  ) {
+    final List<String> setCookies = response.headers['set-cookie'] ?? const [];
+    if (!setCookies.any((c) => _isBotCheckCookie(c.split('=').first.trim()))) return setCookies;
+    final Map<String, String> sent = parseCookieHeader(sentCookies);
+    return [
+      for (final String header in setCookies)
+        if (StoredCookie.parse(header) case final StoredCookie cookie
+            when !_isBotCheckCookie(cookie.name) ||
+                !cookie.isExpired ||
+                jar.get(hostname)[cookie.name]?.value == sent[cookie.name])
+          header,
+    ];
   }
 
   static const int _maxRedirects = 5;
@@ -180,12 +217,18 @@ class LumenHttp {
   }
 
   static String _checked(Response<String> response) {
+    // Still the check and not the page, whatever the status says.
+    if (Anubis.isInterstitial(response.data ?? '')) {
+      throw HttpException(t('The site check was not passed'));
+    }
     switch (response.statusCode) {
       case 500:
       case 503:
         throw HttpException(response.statusMessage ?? 'Server error ${response.statusCode}');
       case 403:
-        throw HttpException(t('You are blocked'));
+        final bool isCheck = Cloudflare.isChallenge(
+            response.data ?? '', 403, response.headers.value('cf-mitigated'));
+        throw HttpException(t(isCheck ? 'The site check was not passed' : 'You are blocked'));
       case 404:
         throw NotFoundException(t('Not found'));
     }

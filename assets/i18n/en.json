@@ -503,5 +503,9 @@
   "Mark as watched": "Mark as watched",
   "Delete save": "Delete from history",
   "Remove this title from your watch history?": "Remove this title from your watch history?",
-  "This title is not in your watch history.": "This title is not in your watch history."
+  "This title is not in your watch history.": "This title is not in your watch history.",
+  "Reset the site check": "Reset the site check",
+  "If the site does not open: passes its robot check anew. You stay logged in.": "If the site does not open: passes its robot check anew. You stay logged in.",
+  "The site check is reset": "The site check is reset",
+  "The site check was not passed": "The site's robot check was not passed. Try again, or reset the site check in the network settings."
 }

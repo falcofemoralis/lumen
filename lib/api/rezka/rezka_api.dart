@@ -314,6 +314,9 @@ class RezkaApi {
   Future<void> loginSecondary(String name, String password) =>
       _requestLogin(name, password, jar: secondaryJar);
 
+  /// See [LumenHttp.resetBotChecks].
+  Future<void> resetBotChecks() => http.resetBotChecks(jars: [mainJar, secondaryJar]);
+
   void logoutSecondary() => secondaryJar.reset();
 
   Future<int?> getSecondaryPremiumDays() async {

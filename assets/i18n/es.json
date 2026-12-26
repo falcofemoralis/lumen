@@ -503,5 +503,9 @@
   "Mark as watched": "Marcar como visto",
   "Delete save": "Eliminar del historial",
   "Remove this title from your watch history?": "¿Quitar este título de tu historial?",
-  "This title is not in your watch history.": "Este título no está en tu historial."
+  "This title is not in your watch history.": "Este título no está en tu historial.",
+  "Reset the site check": "Restablecer la verificación del sitio",
+  "If the site does not open: passes its robot check anew. You stay logged in.": "Si el sitio no se abre: vuelve a pasar su verificación de robots. La sesión se mantiene.",
+  "The site check is reset": "Verificación del sitio restablecida",
+  "The site check was not passed": "No se pudo pasar la verificación de robots del sitio. Inténtalo de nuevo o restablece la verificación en los ajustes de red."
 }

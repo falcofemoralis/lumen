@@ -142,6 +142,18 @@ class CookieJar {
     _box.save(hostname, {for (final c in cookies.entries) c.key: c.value.toJson()});
   }
 
+  /// Drops the cookies with such a name, of every host.
+  void removeWhere(bool Function(String name) test) {
+    for (final String hostname in [..._box.keys]) {
+      final CookieMap cookies = get(hostname);
+      final CookieMap left = {
+        for (final e in cookies.entries)
+          if (!test(e.key)) e.key: e.value,
+      };
+      if (left.length != cookies.length) set(hostname, left);
+    }
+  }
+
   void reset() {
     _box.clear();
     _cache.clear();

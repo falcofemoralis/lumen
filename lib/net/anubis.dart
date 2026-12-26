@@ -25,41 +25,81 @@ class Anubis {
   static bool isChallenge(String body) =>
       body.contains('anubis_challenge') || body.contains('/.within.website/x/cmd/anubis/');
 
+  /// The check itself, not a page that merely has something of Anubis in it.
+  static bool isInterstitial(String body) => _Challenge._jsonScript(body, 'anubis_challenge') != null;
+
   final Map<String, Future<bool>> _inFlight = {};
 
-  String _passCookies(String hostname, String challengeId) {
-    final CookieMap cookies = jar.get(hostname);
-    final bool hasVerification = cookies.keys.any((name) => name.startsWith(_verificationCookie));
+  /// The host's cookies, with the verification cookie of this very challenge: the one in the
+  /// jar may be of a request that got a challenge of its own meanwhile, or of an earlier one.
+  String _passCookies(String hostname, String challengeId, List<String> setCookies) {
+    final Iterable<StoredCookie> own = setCookies
+        .map(StoredCookie.parse)
+        .nonNulls
+        .where((c) => c.name.startsWith(_verificationCookie) && c.value.isNotEmpty);
     return buildCookieHeader({
-      ...cookies,
-      if (!hasVerification)
-        _verificationCookie: StoredCookie(name: _verificationCookie, value: challengeId),
+      for (final e in jar.get(hostname).entries)
+        if (!e.key.startsWith(_verificationCookie)) e.key: e.value,
+      if (own.isEmpty)
+        _verificationCookie: StoredCookie(name: _verificationCookie, value: challengeId)
+      else
+        for (final StoredCookie c in own) c.name: c,
     });
   }
 
-  bool _hasClearance(String hostname) => jar.get(hostname).values.any(
-        (c) =>
-            c.name.contains('anubis') &&
-            !c.name.contains('verification') &&
-            c.value.isNotEmpty &&
-            !c.isExpired,
-      );
+  static bool isAnubisCookie(String name) => name.contains('anubis');
 
+  static bool _isClearance(String name) => isAnubisCookie(name) && !name.contains('verification');
+
+  bool _hasClearance(String hostname) => jar
+      .get(hostname)
+      .values
+      .any((c) => _isClearance(c.name) && c.value.isNotEmpty && !c.isExpired);
+
+  /// Forgets the clearance [sentCookies] went out with: the site refused it, though it had
+  /// not expired (it may be bound to the IP address, or signed with a key that is gone). One
+  /// that another request earned since is kept.
+  void _dropRefused(String hostname, String sentCookies) {
+    final Map<String, String> sent = parseCookieHeader(sentCookies);
+    final CookieMap cookies = jar.get(hostname);
+    final CookieMap left = {
+      for (final e in cookies.entries)
+        if (!_isClearance(e.key) || sent[e.key] != e.value.value) e.key: e.value,
+    };
+    if (left.length != cookies.length) jar.set(hostname, left);
+  }
+
+  /// Passes the challenge in [body], the answer to a request with [sentCookies] that came
+  /// with [setCookies].
+  ///
   /// One solve at a time per host: a challenge is bound to its verification cookie and
   /// overlapping solves would clobber each other's.
-  Future<bool> solve(String url, String body, String? userAgent) {
+  Future<bool> solve(
+    String url,
+    String body,
+    String? userAgent, {
+    String sentCookies = '',
+    List<String> setCookies = const [],
+  }) {
     final Uri? uri = Uri.tryParse(url);
     if (uri == null || uri.host.isEmpty) return Future.value(false);
+    _dropRefused(uri.host, sentCookies);
     if (_hasClearance(uri.host)) return Future.value(true);
     return _inFlight[uri.host] ??=
-        _doSolve(uri, url, body, userAgent).whenComplete(() {
+        _doSolve(uri, url, body, userAgent, setCookies).whenComplete(() {
           // Block body: the removed entry is this very future, and a future returned
           // from the callback would be awaited, so it would wait on itself forever.
           _inFlight.remove(uri.host);
         });
   }
 
-  Future<bool> _doSolve(Uri uri, String originalUrl, String body, String? userAgent) async {
+  Future<bool> _doSolve(
+    Uri uri,
+    String originalUrl,
+    String body,
+    String? userAgent,
+    List<String> setCookies,
+  ) async {
     final _Challenge? challenge = _Challenge.parse(body);
     if (challenge == null) {
       Messages.error('[Anubis] could not parse challenge');
@@ -102,8 +142,8 @@ class Anubis {
             'User-Agent': ?userAgent,
             // The challenge response set the verification cookie (its name carries a
             // per-deployment suffix, its value is the challenge id) and pass-challenge
-            // requires it back, so the host's jar is sent as it is.
-            'Cookie': _passCookies(uri.host, challenge.id),
+            // requires it back.
+            'Cookie': _passCookies(uri.host, challenge.id, setCookies),
           },
         ),
       );

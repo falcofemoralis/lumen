@@ -86,6 +86,13 @@ class Cloudflare {
     misc.save(_clearanceUserAgentKey, {...stored, hostname: userAgent});
   }
 
+  /// Forgets what is kept of passed checks outside the jar. The WebView's own cookies are of
+  /// these checks only, and would be taken for a fresh clearance.
+  Future<void> forget() async {
+    misc.remove(_clearanceUserAgentKey);
+    await WebCookies.clear();
+  }
+
   /// Copies the WebView's Cloudflare cookies for [url] into the app's jar and answers
   /// whether a clearance cookie is there now. Only Cloudflare's own cookies cross over:
   /// the WebView is signed out and its site cookies would replace the user's session.

@@ -594,6 +594,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _flag('strictConnectionCheck', t('Strict connection check'), LucideIcons.globeLock,
           subtitle: t('Toggle strict connection check.')),
       SettingTile(
+        title: t('Reset the site check'),
+        subtitle: t('If the site does not open: passes its robot check anew. You stay logged in.'),
+        icon: LucideIcons.botOff,
+        enabled: !_busy.contains('botChecks'),
+        trailing: _busy.contains('botChecks') ? (focused) => SettingSpinner(focused: focused) : null,
+        onSelect: () => _run('botChecks', () async {
+          await _api.resetBotChecks();
+          Messages.show(t('The site check is reset'));
+          // Pages that failed to load try again.
+          _reloadApp();
+        }),
+      ),
+      SettingTile(
         title: t('Second account'),
         subtitle: secondary == null
             ? t('Videos are requested as this account, everything else stays with the main one.')

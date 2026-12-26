@@ -503,5 +503,9 @@
   "Mark as watched": "Позначити як переглянутий",
   "Delete save": "Видалити збереження",
   "Remove this title from your watch history?": "Видалити збереження з історії перегляду?",
-  "This title is not in your watch history.": "Цього фільму немає в історії перегляду."
+  "This title is not in your watch history.": "Цього фільму немає в історії перегляду.",
+  "Reset the site check": "Скинути перевірку сайту",
+  "If the site does not open: passes its robot check anew. You stay logged in.": "Якщо сайт не відкривається: пройти його перевірку на робота заново. Вхід в акаунт збережеться.",
+  "The site check is reset": "Перевірку сайту скинуто",
+  "The site check was not passed": "Не вдалося пройти перевірку сайту на робота. Спробуйте ще раз або скиньте перевірку сайту в мережевих налаштуваннях."
 }
