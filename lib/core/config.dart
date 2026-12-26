@@ -15,7 +15,7 @@ class DeviceConfig {
   static const String storageKey = 'deviceConfig';
 
   /// Defaults of the RN app's `defaultConfig`. What was added since is off, or as it was before,
-  /// until the user turns it on.
+  /// until the user turns it on; but for the pattern of the account page.
   static const Map<String, Object?> defaults = {
     'isConfigured': false,
     'isTV': false,
@@ -79,6 +79,7 @@ class DeviceConfig {
     'showRecommendations': true,
     'showAgeRating': false,
     'accentColor': 'default',
+    'accountPattern': true,
     'tabPosition': 'bottom',
     'mobileNavigationOrder': <String>[],
     'tvNavigationOrder': <String>[],

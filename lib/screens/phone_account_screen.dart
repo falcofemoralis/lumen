@@ -15,6 +15,7 @@ import '../core/network.dart';
 import '../core/notifications.dart';
 import '../core/session.dart';
 import '../theme.dart';
+import '../widgets/account_pattern_touch.dart';
 import '../widgets/login_form.dart';
 import '../widgets/phone_header.dart';
 import '../widgets/press_ripple.dart';
@@ -115,36 +116,38 @@ class PhoneAccountScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 56, 16, 24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 8,
-                    children: content,
+      body: PatternTouchArea(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 56, 16, 24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 8,
+                      children: content,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            right: 8,
-            top: 4,
-            child: PhoneRoundButton(
-              icon: LucideIcons.settings,
-              label: t('Settings'),
-              size: 42,
-              color: const Color(0x00000000),
-              onTap: () => Navigator.of(context).push(tvRoute<void>(const SettingsScreen())),
+            Positioned(
+              right: 8,
+              top: 4,
+              child: PhoneRoundButton(
+                icon: LucideIcons.settings,
+                label: t('Settings'),
+                size: 42,
+                color: const Color(0x00000000),
+                onTap: () => Navigator.of(context).push(tvRoute<void>(const SettingsScreen())),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -158,7 +161,7 @@ class _ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
         children: [
-          AccountAvatar(url: profile.avatar, size: 64),
+          ProfileAvatar(profile: profile, size: 64),
           const SizedBox(height: 8),
           Text(t('You'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           Text(profile.name, style: const TextStyle(fontSize: 14)),

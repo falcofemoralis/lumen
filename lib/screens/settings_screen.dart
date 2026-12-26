@@ -476,6 +476,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (config.isTV)
         _flag('recentTwoColumnsTV', t('Two columns in recent'), LucideIcons.columns2,
             subtitle: t('Show recent items in two columns.')),
+      _flag('accountPattern', t('Account page pattern'), LucideIcons.popcorn,
+          subtitle: t('A colored ring and icons around the avatar: orange, or purple with premium.')),
       _switch(
         title: t('Local mode'),
         subtitle: t('Store bookmarks and watch history on this device only.'),

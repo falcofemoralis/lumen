@@ -13,6 +13,7 @@ import '../core/network.dart';
 import '../core/session.dart';
 import '../theme.dart';
 import '../tv/tv_focusable.dart';
+import '../widgets/account_pattern.dart';
 import '../widgets/login_form.dart';
 import '../widgets/poster_image.dart';
 import '../widgets/tv_button.dart';
@@ -120,7 +121,7 @@ class _Account extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 16,
             children: [
-              AccountAvatar(url: profile.avatar),
+              ProfileAvatar(profile: profile),
               Column(
                 children: [
                   Text(t('You'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
@@ -173,11 +174,40 @@ class _Account extends ConsumerWidget {
   }
 }
 
+/// The avatar of the user's own account, with the pattern around it if that is turned on.
+class ProfileAvatar extends ConsumerWidget {
+  const ProfileAvatar({super.key, required this.profile, this.size = 96});
+
+  final Profile profile;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(configProvider.select((c) => c.flag('accountPattern')))) {
+      return AccountAvatar(url: profile.avatar, size: size);
+    }
+    final bool isTV = ref.watch(isTvProvider);
+    return LayoutBuilder(
+      builder: (context, constraints) => Center(
+        heightFactor: 1,
+        child: AccountPattern(
+          size: size,
+          reach: constraints.maxWidth / 2,
+          isPremium: (profile.premiumDays ?? 0) > 0,
+          endless: !isTV,
+          child: AccountAvatar(url: profile.avatar, size: size, hasBorder: false),
+        ),
+      ),
+    );
+  }
+}
+
 class AccountAvatar extends StatelessWidget {
-  const AccountAvatar({super.key, required this.url, this.size = 96});
+  const AccountAvatar({super.key, required this.url, this.size = 96, this.hasBorder = true});
 
   final String url;
   final double size;
+  final bool hasBorder;
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +217,7 @@ class AccountAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: AppColors.backgroundLight,
-        border: Border.all(color: AppColors.text, width: 3),
+        border: hasBorder ? Border.all(color: AppColors.text, width: 3) : null,
       ),
       child: ClipOval(
         child: url.isEmpty
