@@ -13,6 +13,10 @@ const Map<String, List<String>> _months = {
     'січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня',
     'жовтня', 'листопада', 'грудня',
   ],
+  'es': [
+    'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
+    'octubre', 'noviembre', 'diciembre',
+  ],
 };
 
 /// "5 March 2026" in the app's language.

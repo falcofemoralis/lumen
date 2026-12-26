@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 import 'storage.dart';
 
 /// The translations in assets/i18n. Keys are the English strings: a new one goes into all
-/// three files.
+/// four files.
 abstract final class I18n {
-  static const List<String> languages = ['en', 'ru', 'uk'];
+  static const List<String> languages = ['en', 'ru', 'uk', 'es'];
 
   /// Same default and storage key as the RN app had, whose settings are kept.
   static const String fallbackLanguage = 'ru';

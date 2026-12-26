@@ -244,6 +244,7 @@ class _VideoSelectorState extends ConsumerState<_VideoSelector> {
   String? _episodeId;
   bool _loading = false;
   bool _markPremium = false;
+  bool _hidePremium = false;
   Map<String, Object?>? _savedTime;
 
   /// The episodes marked for download, as (season, episode).
@@ -259,7 +260,9 @@ class _VideoSelectorState extends ConsumerState<_VideoSelector> {
   @override
   void initState() {
     super.initState();
-    final List<FilmVoice> voices = _film.voices;
+    _markPremium = ref.read(markPremiumVoicesProvider);
+    _hidePremium = ref.read(configProvider).flag('hidePremiumVoices');
+    final List<FilmVoice> voices = _visibleVoices.isEmpty ? _film.voices : _visibleVoices;
     _voice = widget.initialVoice ??
         voices.firstWhere((v) => v.isActive, orElse: () => voices.first);
     _seasonId = _voice.lastSeasonId;
@@ -269,7 +272,7 @@ class _VideoSelectorState extends ConsumerState<_VideoSelector> {
 
     if (_offline) _selectLastWatched();
 
-    if (_isSeries && _voice.seasons.isEmpty) {
+    if (_isSeries && _voice.seasons.isEmpty && _visibleVoices.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadSeasons(_voice));
     }
   }
@@ -297,8 +300,28 @@ class _VideoSelectorState extends ConsumerState<_VideoSelector> {
     _episodeId = first?.episodes.firstOrNull?.episodeId;
   }
 
+  /// The film's voices without the ones the settings hide; not without the one playing.
+  List<FilmVoice> get _visibleVoices => !_hidePremium
+      ? _film.voices
+      : [
+          for (final FilmVoice v in _film.voices)
+            if (!_isMarkedPremium(v) || v.identifier == widget.initialVoice?.identifier) v,
+        ];
+
+  /// Whether an account has premium may be found out with the list open already.
+  void _onMarkPremium(bool? previous, bool markPremium) {
+    _markPremium = markPremium;
+    final List<FilmVoice> voices = _visibleVoices;
+    if (voices.isEmpty || voices.any((v) => v.identifier == _voice.identifier)) return;
+    if (_isSeries) {
+      _loadSeasons(voices.first);
+    } else {
+      setState(() => _voice = voices.first);
+    }
+  }
+
   List<FilmVoice> get _sortedVoices {
-    final List<FilmVoice> voices = _film.voices;
+    final List<FilmVoice> voices = _visibleVoices;
     final List<VoiceRating> ratings = _film.voiceRating;
     if (!ref.read(configProvider).flag('sortVoicesByRating') || ratings.isEmpty) return voices;
 
@@ -473,6 +496,7 @@ class _VideoSelectorState extends ConsumerState<_VideoSelector> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(markPremiumVoicesProvider, _onMarkPremium);
     _markPremium = ref.watch(markPremiumVoicesProvider);
     _isTV = ref.watch(isTvProvider);
     if (_isTV) return _buildTv();
@@ -481,7 +505,11 @@ class _VideoSelectorState extends ConsumerState<_VideoSelector> {
       cover: _loading ? const _Busy() : null,
       // Four episodes fit next to each other.
       sideWidth: _isSeries ? 360 * _phoneScale : 320,
-      child: _isSeries ? _buildSeries() : _buildVoices(),
+      child: _visibleVoices.isEmpty
+          ? const _AllHidden()
+          : _isSeries
+          ? _buildSeries()
+          : _buildVoices(),
     );
   }
 
@@ -490,7 +518,9 @@ class _VideoSelectorState extends ConsumerState<_VideoSelector> {
   Widget _buildTv() {
     return TvSidePanel(
       cover: _loading ? const _Busy() : null,
-      child: _isSeries
+      child: _visibleVoices.isEmpty
+          ? const _AllHidden()
+          : _isSeries
           ? SizedBox(
               height: 284,
               child: ConstrainedBox(
@@ -637,6 +667,34 @@ class _VideoSelectorState extends ConsumerState<_VideoSelector> {
           size: size,
           onPressed: () => showVoiceRatings(context, _film),
         );
+}
+
+/// In place of the voices when all of them need premium, and such are hidden.
+class _AllHidden extends StatelessWidget {
+  const _AllHidden();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(maxWidth: 300),
+    padding: const EdgeInsets.all(12),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 10,
+      children: [
+        Text(
+          t('No available voices'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        Text(
+          t('Paid voices are hidden. You can show them in player settings.'),
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+        ),
+        TvButton(label: t('OK'), autofocus: true, onPressed: () => Navigator.of(context).pop()),
+      ],
+    ),
+  );
 }
 
 /// Covers the selector while something is fetched.
@@ -792,7 +850,7 @@ class _ProgressButton extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: background,
                       borderRadius: _radius,
-                      border: Border.all(color: const Color(0xFF0283D1), width: 2),
+                      border: Border.all(color: AppColors.progress, width: 2),
                     ),
                   ),
                 ),

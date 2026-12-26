@@ -14,7 +14,8 @@ class DeviceConfig {
 
   static const String storageKey = 'deviceConfig';
 
-  /// Defaults of the RN app's `defaultConfig`.
+  /// Defaults of the RN app's `defaultConfig`. What was added since is off, or as it was before,
+  /// until the user turns it on.
   static const Map<String, Object?> defaults = {
     'isConfigured': false,
     'isTV': false,
@@ -27,7 +28,6 @@ class DeviceConfig {
     'recentTwoColumnsTV': false,
     'hiddenCountries': <String>[],
     'initialRoute': 'Home',
-    'homeDefaultTab': '',
     'playerRewindSeconds': 10,
     'playerBackwardRewindSeconds': 10,
     'playerShowBufferTime': false,
@@ -77,6 +77,13 @@ class DeviceConfig {
     'showVotesCount': true,
     'showRecommendations': true,
     'showAgeRating': false,
+    'accentColor': 'default',
+    'tabPosition': 'bottom',
+    'mobileNavigationOrder': <String>[],
+    'tvNavigationOrder': <String>[],
+    'homeTabOrder': <String>[],
+    'hidePremiumVoices': false,
+    'playerPictureInPictureTV': false,
   };
 
   final Map<String, Object?> _values;
@@ -95,7 +102,6 @@ class DeviceConfig {
   bool get isLocalLibrary => flag('isLocalLibrary');
   int get numberOfColumnsTV => integer('numberOfColumnsTV');
   int get numberOfColumnsMobile => integer('numberOfColumnsMobile');
-  String get homeDefaultTab => string('homeDefaultTab') ?? '';
   bool get showVotesCount => flag('showVotesCount');
   bool get showRecommendations => flag('showRecommendations');
   bool get showAgeRating => flag('showAgeRating');

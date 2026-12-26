@@ -64,6 +64,22 @@ class PlayerStorage {
     return '$season-$episode';
   }
 
+  /// What is saved of every film, for a backup.
+  List<Map<String, Object?>> loadAll() => [
+        for (final String key in _box.keys)
+          if (key.startsWith('$_savedTimeKey-')) ?_box.loadMap(key),
+      ];
+
+  /// Puts [saved] (see [loadAll]) in place of everything saved here.
+  void replaceAll(List<Map<String, Object?>> saved) {
+    for (final String key in [..._box.keys]) {
+      if (key.startsWith('$_savedTimeKey-')) _box.remove(key);
+    }
+    for (final Map<String, Object?> film in saved) {
+      _box.save(_filmKey(film['filmId']! as String), film);
+    }
+  }
+
   Map<String, Object?>? load(String filmId) => _box.loadMap(_filmKey(filmId));
 
   Map<String, Object?>? _timestamp(Map<String, Object?>? saved, FilmVoice voice) {

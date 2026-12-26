@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What the native player is doing, as far as the controls care.
 enum PlaybackState { idle, buffering, ready, ended }
@@ -66,6 +67,9 @@ class PlayerCapabilities {
   /// Picture in picture.
   final bool pip;
 }
+
+final FutureProvider<PlayerCapabilities> playerCapabilitiesProvider =
+    FutureProvider<PlayerCapabilities>((ref) => NativePlayer.capabilities());
 
 /// The Media3 player in MainActivity (android/.../player). The video is drawn by a native
 /// SurfaceView *under* the Flutter view, so the player screen paints nothing where the

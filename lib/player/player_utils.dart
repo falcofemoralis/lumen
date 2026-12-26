@@ -152,6 +152,10 @@ const Map<String, (List<String>, List<String>)> _dateNames = {
       'лип.', 'серп.', 'вер.', 'жовт.', 'лист.', 'груд.',
     ],
   ),
+  'es': (
+    ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'],
+    ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'],
+  ),
 };
 
 /// `чт 24 дек. 21:22`, so that the clock is not taken for a time in the film (RN

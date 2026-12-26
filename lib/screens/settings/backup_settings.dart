@@ -137,6 +137,7 @@ class _BackupSettingsState extends ConsumerState<BackupSettings> {
     if (!mounted) return;
     ref.invalidate(configProvider);
     ref.invalidate(localBookmarksProvider);
+    ref.invalidate(localHistoryProvider);
     ref.invalidate(localCommentsProvider);
     Messages.show(t('Backup imported'));
     if (backup.sections.any((s) => s.isSettings)) widget.onSettingsImported();

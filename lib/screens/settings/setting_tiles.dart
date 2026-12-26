@@ -124,12 +124,10 @@ class SettingToggle extends StatelessWidget {
   final bool value;
   final bool focused;
 
-  static const Color _on = Color(0xFF7FCFFF);
-
   @override
   Widget build(BuildContext context) {
     final Color track = value
-        ? _on
+        ? AppColors.switchedOn
         : focused
             ? const Color(0xFFB0B0B0)
             : AppColors.backgroundLighter;
@@ -150,6 +148,33 @@ class SettingToggle extends StatelessWidget {
           color: value ? AppColors.tertiary : AppColors.text,
           shape: BoxShape.circle,
         ),
+      ),
+    );
+  }
+}
+
+/// A color of the "Accent color" setting; the app's own two for the standard one.
+class AccentDot extends StatelessWidget {
+  const AccentDot(this.accent, {super.key});
+
+  final AccentColor accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color? color = accent.color;
+    return Container(
+      width: 20,
+      height: 20,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0x66808080)),
+        color: color,
+        gradient: color != null
+            ? null
+            : LinearGradient(
+                stops: const [0.5, 0.5],
+                colors: [AppPalette.dark.secondary, AppPalette.light.primary],
+              ),
       ),
     );
   }

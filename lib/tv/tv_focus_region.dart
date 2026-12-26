@@ -8,6 +8,13 @@ import 'package:flutter/widgets.dart';
 class TvTraversalPolicy extends ReadingOrderTraversalPolicy {
   TvTraversalPolicy() : super(requestFocusCallback: _requestFocus);
 
+  /// Turning back, focus retraces its steps. After items around [node] changed places those
+  /// lead somewhere else, and are to be forgotten.
+  void forgetSteps(FocusNode? node) {
+    final FocusScopeNode? scope = node?.nearestScope;
+    if (scope != null) invalidateScopeData(scope);
+  }
+
   static void _requestFocus(
     FocusNode node, {
     ScrollPositionAlignmentPolicy? alignmentPolicy,

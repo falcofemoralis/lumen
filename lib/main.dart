@@ -102,13 +102,13 @@ class _LumenAppState extends ConsumerState<LumenApp> with WidgetsBindingObserver
 
   AppPalette get _palette {
     final DeviceConfig config = ref.read(configProvider);
-    return isDarkTheme(
+    final bool isDark = isDarkTheme(
       config.string('themeScheme'),
       isTV: config.isTV,
       system: WidgetsBinding.instance.platformDispatcher.platformBrightness,
-    )
-        ? AppPalette.dark
-        : AppPalette.light;
+    );
+    return (isDark ? AppPalette.dark : AppPalette.light)
+        .withAccent(AccentColor.of(config.string('accentColor')));
   }
 
   @override
@@ -154,7 +154,7 @@ class _LumenAppState extends ConsumerState<LumenApp> with WidgetsBindingObserver
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(configProvider.select((c) => (c['themeScheme'], c.isTV)),
+    ref.listen(configProvider.select((c) => (c['themeScheme'], c['accentColor'], c.isTV)),
         (_, _) => applyPalette(_palette));
     ref.listen(isTvProvider, (_, isTV) => _applyMode(isTV));
     final bool isTV = ref.watch(isTvProvider);

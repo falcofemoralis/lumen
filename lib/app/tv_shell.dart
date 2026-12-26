@@ -6,6 +6,7 @@ import '../core/app_reload.dart';
 import '../core/config.dart';
 import '../core/i18n.dart';
 import '../core/notifications.dart';
+import '../core/ordering.dart';
 import '../core/session.dart';
 import '../screens/account_screen.dart';
 import '../screens/bookmarks_screen.dart';
@@ -15,6 +16,7 @@ import '../screens/notifications_screen.dart';
 import '../screens/placeholder_screen.dart';
 import '../screens/recent_screen.dart';
 import '../screens/search_screen.dart';
+import '../screens/settings/reorder_dialog.dart' show ReorderItem;
 import '../screens/settings_screen.dart';
 import '../theme.dart';
 import '../tv/tv_focus_region.dart';
@@ -57,6 +59,13 @@ const List<_Destination> _destinations = [
   _Destination('Bookmarks', LucideIcons.folderHeart, _Slot.middle),
   _Destination('Settings', LucideIcons.settings, _Slot.bottom),
 ];
+
+/// What the drawer holds between the account and the settings, for its order to be changed in
+/// the settings.
+List<ReorderItem> get tvNavigationItems => [
+      for (final d in _destinations)
+        if (d.slot == _Slot.middle) (id: d.labelKey, label: d.label, icon: d.icon),
+    ];
 
 const int _accountIndex = 0;
 const int _homeIndex = 2;
@@ -228,6 +237,10 @@ class _TvShellState extends ConsumerState<TvShell> with ShellActions {
   @override
   Widget build(BuildContext context) {
     final bool local = ref.watch(configProvider.select((c) => c.isLocalLibrary));
+    ref.listen(
+      configProvider.select((c) => c.strings('tvNavigationOrder').join(',')),
+      (_, _) => tvTraversalPolicy.forgetSteps(_itemNodes[_selected]),
+    );
     ref.listen(configProvider.select((c) => c.isLocalLibrary), (_, _) {
       // What was opened from the account page goes with it.
       _navigatorKeys[_accountIndex].currentState?.popUntil((route) => route.isFirst);
@@ -270,6 +283,7 @@ class _TvShellState extends ConsumerState<TvShell> with ShellActions {
                   local: local,
                   avatar: local ? null : ref.watch(profileProvider).value?.avatar,
                   itemNodes: _itemNodes,
+                  order: ref.watch(configProvider.select((c) => c.strings('tvNavigationOrder').join(','))).split(','),
                   onFocusItem: _showPage,
                   onSelect: (index) {
                     _showPage(index);
@@ -315,6 +329,7 @@ class _Drawer extends StatelessWidget {
     required this.open,
     required this.selected,
     required this.itemNodes,
+    required this.order,
     required this.onFocusItem,
     required this.onSelect,
     this.notificationsBadge = 0,
@@ -334,6 +349,9 @@ class _Drawer extends StatelessWidget {
   /// The signed-in account's picture, shown instead of the "You" icon.
   final String? avatar;
   final List<FocusNode> itemNodes;
+
+  /// Label keys of the items in the middle, as the user arranged them.
+  final List<String> order;
   final ValueChanged<int> onFocusItem;
   final ValueChanged<int> onSelect;
 
@@ -372,9 +390,13 @@ class _Drawer extends StatelessWidget {
   }
 
   Iterable<Widget> _items(_Slot slot) sync* {
-    for (int i = 0; i < _destinations.length; i++) {
-      if (_destinations[i].slot != slot) continue;
+    final List<int> indexes = [
+      for (int i = 0; i < _destinations.length; i++)
+        if (_destinations[i].slot == slot) i,
+    ];
+    for (final int i in inOrder(indexes, order, (i) => _destinations[i].labelKey)) {
       yield _DrawerItem(
+        key: ValueKey(_destinations[i].labelKey),
         destination: local && i == _accountIndex ? _localDestination : _destinations[i],
         focusNode: itemNodes[i],
         open: open,
@@ -390,6 +412,7 @@ class _Drawer extends StatelessWidget {
 
 class _DrawerItem extends StatelessWidget {
   const _DrawerItem({
+    super.key,
     required this.destination,
     required this.focusNode,
     required this.open,
@@ -428,7 +451,7 @@ class _DrawerItem extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.secondary,
+              color: AppColors.alert,
               borderRadius: BorderRadius.all(Radius.circular(8)),
             ),
             child: Text(

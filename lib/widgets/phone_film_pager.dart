@@ -24,7 +24,8 @@ const double _padding = 16;
 const double _spacing = 8;
 
 /// [FilmPager] on a phone (RN FilmPager): a page of films per menu item to swipe between,
-/// with the tabs below them, in reach of the thumb. Pages load when they are first opened.
+/// with the tabs below them, in reach of the thumb, or above, as set. Pages load when they
+/// are first opened.
 class PhoneFilmPager extends ConsumerStatefulWidget {
   const PhoneFilmPager({super.key, required this.pager});
 
@@ -120,14 +121,11 @@ class _PhoneFilmPagerState extends ConsumerState<PhoneFilmPager> {
     return _sorting.firstWhere((o) => o.value == value, orElse: () => _sorting.first).label;
   }
 
-  /// The header keeps clear of the status bar, so the films need not.
-  Widget _belowHeader(Widget pages) => widget.pager.header == null
-      ? pages
-      : MediaQuery.removePadding(context: context, removeTop: true, child: pages);
-
   @override
   Widget build(BuildContext context) {
     final FilmPager pager = widget.pager;
+    final bool tabsOnTop = _hasTabs &&
+        ref.watch(configProvider.select((c) => c.string('tabPosition') == 'top'));
     return StatusBarShade(
       child: Column(
         children: [
@@ -136,8 +134,21 @@ class _PhoneFilmPagerState extends ConsumerState<PhoneFilmPager> {
               padding: const EdgeInsets.fromLTRB(_padding, 4, _padding, 0),
               child: SafeArea(bottom: false, child: pager.header!),
             ),
+          if (tabsOnTop)
+            SafeArea(
+              key: const ValueKey('tabs'),
+              top: pager.header == null,
+              bottom: false,
+              child: _tabs(),
+            ),
+          // The same whatever is above: the pages keep their films when the tabs move.
           Expanded(
-            child: _belowHeader(!pager.enabled
+            key: const ValueKey('pages'),
+            child: MediaQuery.removePadding(
+              context: context,
+              // What is above keeps clear of the status bar, so the films need not.
+              removeTop: pager.header != null || tabsOnTop,
+              child: !pager.enabled
                 ? const SizedBox.expand()
                 : PageView.builder(
                     controller: _pages,
@@ -154,32 +165,34 @@ class _PhoneFilmPagerState extends ConsumerState<PhoneFilmPager> {
                         emptySubtitle: pager.emptySubtitle,
                       );
                     },
-                  )),
-          ),
-          if (_hasTabs)
-            SizedBox(
-              width: double.infinity,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  children: [
-                    for (int i = 0; i < _menu.length; i++)
-                      _Tab(
-                        key: _tabKeys[i],
-                        title: _menu[i].title,
-                        subtitle: _sortingLabel(_menu[i]),
-                        selected: i == _index,
-                        onTap: () => _onTab(i),
-                      ),
-                  ],
-                ),
-              ),
+                  ),
             ),
+          ),
+          if (_hasTabs && !tabsOnTop) KeyedSubtree(key: const ValueKey('tabs'), child: _tabs()),
         ],
       ),
     );
   }
+
+  Widget _tabs() => SizedBox(
+        width: double.infinity,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              for (int i = 0; i < _menu.length; i++)
+                _Tab(
+                  key: _tabKeys[i],
+                  title: _menu[i].title,
+                  subtitle: _sortingLabel(_menu[i]),
+                  selected: i == _index,
+                  onTap: () => _onTab(i),
+                ),
+            ],
+          ),
+        ),
+      );
 }
 
 class _Tab extends StatelessWidget {

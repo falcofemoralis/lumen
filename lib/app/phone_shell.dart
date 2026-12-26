@@ -7,6 +7,7 @@ import '../core/app_reload.dart';
 import '../core/config.dart';
 import '../core/i18n.dart';
 import '../core/notifications.dart';
+import '../core/ordering.dart';
 import '../core/session.dart';
 import '../screens/bookmarks_screen.dart';
 import '../screens/home_screen.dart';
@@ -14,6 +15,7 @@ import '../screens/notifications_screen.dart';
 import '../screens/phone_account_screen.dart';
 import '../screens/recent_screen.dart';
 import '../screens/search_screen.dart';
+import '../screens/settings/reorder_dialog.dart' show ReorderItem;
 import '../screens/settings_screen.dart';
 import '../theme.dart';
 import '../widgets/offline_gate.dart';
@@ -23,8 +25,8 @@ import '../widgets/tv_dialog.dart';
 import 'routes.dart';
 import 'shell_common.dart';
 
-/// The tabs of the bottom bar, in order (RN NavigationBar on phones). The names are the
-/// values of the "Initial route" setting.
+/// The tabs of the bottom bar, in their default order (RN NavigationBar on phones). The names
+/// are the values of the "Initial route" and "Navigation order" settings.
 enum _Tab {
   home('Home', LucideIcons.house),
   search('Search', LucideIcons.search),
@@ -37,6 +39,10 @@ enum _Tab {
   final String route;
   final IconData icon;
 }
+
+/// What the bottom bar holds, for its order to be changed in the settings.
+List<ReorderItem> get phoneNavigationItems =>
+    [for (final _Tab tab in _Tab.values) (id: tab.route, label: t(tab.route), icon: tab.icon)];
 
 /// Set once the user turned the TV version down (see [_PhoneShellState._onKey]).
 const String _tvOfferDeclined = 'tvVersionOfferDeclined';
@@ -217,6 +223,11 @@ class _PhoneShellState extends ConsumerState<PhoneShell> with ShellActions {
           ),
         ),
         bottomNavigationBar: _BottomBar(
+          tabs: inOrder(
+            _Tab.values,
+            ref.watch(configProvider.select((c) => c.strings('mobileNavigationOrder').join(','))).split(','),
+            (tab) => tab.route,
+          ),
           selected: _selected,
           badge: ref.watch(notificationsProvider),
           avatar: local ? null : ref.watch(profileProvider).value?.avatar,
@@ -237,6 +248,7 @@ final Set<LogicalKeyboardKey> _remoteKeys = {
 
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
+    required this.tabs,
     required this.selected,
     required this.badge,
     required this.avatar,
@@ -245,6 +257,7 @@ class _BottomBar extends StatelessWidget {
 
   static const double _overlap = 10;
 
+  final List<_Tab> tabs;
   final _Tab selected;
 
   /// New tracked series episodes, shown on the account.
@@ -268,7 +281,7 @@ class _BottomBar extends StatelessWidget {
           child: ClipRect(
             child: Row(
               children: [
-                for (final _Tab tab in _Tab.values)
+                for (final _Tab tab in tabs)
                   Expanded(
                     child: Semantics(
                       label: t(tab.route),
@@ -349,7 +362,7 @@ class CountBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.secondary,
+        color: AppColors.alert,
         borderRadius: const BorderRadius.all(Radius.circular(8)),
       ),
       child: Text(

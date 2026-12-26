@@ -1310,6 +1310,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               _toggleAutoFrameRate,
             ),
           if (_loudnessAvailable) _action(_loudnessIcon, _toggleLoudness),
+          if (_caps.pip && _config.flag('playerPictureInPictureTV'))
+            _action(LucideIcons.pictureInPicture2, _enterPip),
         ],
       ),
     );
@@ -1428,7 +1430,7 @@ class _BarPainter extends CustomPainter {
 
     canvas
       ..drawRRect(bar(0, 1), paint..color = const Color(0xFF8B8B8B))
-      ..drawRRect(bar(0, math.max(buffered, fraction)), paint..color = const Color(0xFFF97F87))
+      ..drawRRect(bar(0, math.max(buffered, fraction)), paint..color = AppColors.buffered)
       ..drawRRect(bar(0, fraction), paint..color = AppColors.secondary)
       ..drawCircle(
         Offset(size.width * fraction, y),

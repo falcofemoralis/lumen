@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../core/i18n.dart';
 import '../theme.dart';
 import '../tv/tv_focusable.dart';
+import 'pending_badge.dart';
 import 'poster_image.dart';
 
 /// RN FilmCard.config.ts: POSTER_ASPECT_WIDTH / POSTER_ASPECT_HEIGHT.
@@ -80,6 +81,7 @@ class FilmCardTile extends StatelessWidget {
             borderRadius: BorderRadius.zero,
           ),
         ),
+        if (card.isPendingRelease) const Positioned(top: 0, left: 0, child: PendingBadge()),
         Positioned(
           top: 0,
           right: 0,

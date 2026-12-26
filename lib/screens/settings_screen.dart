@@ -6,6 +6,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../api/models.dart';
 import '../api/providers.dart';
 import '../api/rezka/rezka_api.dart';
+import '../app/phone_shell.dart' show phoneNavigationItems;
+import '../app/tv_shell.dart' show tvNavigationItems;
 import '../core/app_reload.dart';
 import '../core/config.dart';
 import '../core/i18n.dart';
@@ -16,9 +18,11 @@ import '../core/providers.dart';
 import '../core/session.dart';
 import '../downloads/downloads.dart';
 import '../integrations/tv_channels.dart';
+import '../player/native_player.dart' show playerCapabilitiesProvider;
 import '../player/player_storage.dart';
 import '../player/player_utils.dart';
 import '../player/subtitle_style.dart';
+import '../theme.dart';
 import '../tv/tv_focus_region.dart';
 import '../widgets/find_downloads.dart';
 import '../widgets/login_form.dart';
@@ -28,6 +32,7 @@ import '../widgets/tv_dialog.dart';
 import '../widgets/tv_picker.dart';
 import 'settings/backup_settings.dart';
 import 'settings/film_countries.dart';
+import 'settings/reorder_dialog.dart';
 import 'settings/setting_tiles.dart';
 
 const String _githubLink = 'https://github.com/falcofemoralis/lumen';
@@ -272,6 +277,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required List<TvPickerOption<T>> options,
     required ValueChanged<T> onChange,
     bool enabled = true,
+    Widget? trailing,
   }) {
     final String? label = options.where((o) => o.value == value).firstOrNull?.label;
     return SettingTile(
@@ -279,6 +285,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       subtitle: label ?? subtitle,
       icon: icon,
       enabled: enabled,
+      trailing: trailing == null ? null : (_) => trailing,
       onSelect: () async {
         final T? picked = await showTvPicker<T>(
           context,
@@ -350,7 +357,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   List<Widget> _appearance() {
     final DeviceConfig config = ref.watch(configProvider);
-    final List<MenuItem> homeMenu = _api.homeMenu;
+    final AccentColor accent = AccentColor.of(config.string('accentColor'));
+    final String navigationKey = config.isTV ? 'tvNavigationOrder' : 'mobileNavigationOrder';
     final List<String> hidden = config.strings('hiddenCountries');
     return [
       _select<String>(
@@ -366,6 +374,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         onChange: (value) => _config.set('themeScheme', value),
       ),
       _select<String>(
+        title: t('Accent color'),
+        icon: LucideIcons.palette,
+        value: accent.id,
+        options: [
+          for (final AccentColor a in AccentColor.values)
+            TvPickerOption(t(a.labelKey), a.id, leading: AccentDot(a)),
+        ],
+        trailing: AccentDot(accent),
+        onChange: (value) => _config.set('accentColor', value),
+      ),
+      _select<String>(
         title: t('Interface language'),
         icon: LucideIcons.globe,
         value: I18n.language,
@@ -373,6 +392,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           TvPickerOption('Українська', 'uk'),
           TvPickerOption('English', 'en'),
           TvPickerOption('Русский', 'ru'),
+          TvPickerOption('Español', 'es'),
         ],
         onChange: (language) async {
           await I18n.setLanguage(ref.read(storageProvider), language);
@@ -391,13 +411,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         TvPickerOption(t('Bookmarks'), 'Bookmarks'),
         if (!config.isTV) TvPickerOption(t('Account'), 'Account'),
       ]),
-      _select<String>(
-        title: t('Default home tab'),
+      SettingTile(
+        title: t('Home tabs order'),
+        subtitle: t('The first one opens on start.'),
         icon: LucideIcons.house,
-        value: config.homeDefaultTab.isNotEmpty ? config.homeDefaultTab : homeMenu.firstOrNull?.id,
-        options: [for (final MenuItem m in homeMenu) TvPickerOption(m.title, m.id)],
-        onChange: (id) => _config.set('homeDefaultTab', id),
+        onSelect: () => showSettingReorder(
+          context,
+          title: t('Home tabs order'),
+          items: [for (final MenuItem m in _api.homeMenu) (id: m.id, label: m.title, icon: null)],
+          order: config.strings('homeTabOrder'),
+          onChanged: (order) => _config.set('homeTabOrder', order),
+        ),
       ),
+      SettingTile(
+        title: t('Navigation order'),
+        subtitle: t('Change the order of the items in the navigation bar.'),
+        icon: LucideIcons.listOrdered,
+        onSelect: () => showSettingReorder(
+          context,
+          title: t('Navigation order'),
+          items: config.isTV ? tvNavigationItems : phoneNavigationItems,
+          order: config.strings(navigationKey),
+          onChanged: (order) => _config.set(navigationKey, order),
+        ),
+      ),
+      if (!config.isTV)
+        _configSelect<String>('tabPosition', t('Tab position'), LucideIcons.panelTop, [
+          TvPickerOption(t('Top'), 'top'),
+          TvPickerOption(t('Bottom'), 'bottom'),
+        ]),
       _configSelect<int>(config.isTV ? 'numberOfColumnsTV' : 'numberOfColumnsMobile', t('Columns in list'), LucideIcons.grid3x2, [
         for (int n = config.isTV ? 2 : 1; n <= 12; n++) TvPickerOption('$n', n),
       ]),
@@ -675,6 +717,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   List<Widget> _player() {
     final DeviceConfig config = ref.watch(configProvider);
     final PlayerStorage storage = ref.read(playerStorageProvider);
+    final bool hasPip = ref.watch(playerCapabilitiesProvider).value?.pip ?? false;
     final bool isTV = ref.watch(isTvProvider);
     return [
       _select<String>(
@@ -711,6 +754,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           subtitle: t('Toggle auto next episode.')),
       _flag('playerKeepTimeOnVoiceChange', t('Keep time on voice change'), LucideIcons.timer,
           subtitle: t('Switching the voice keeps the current position instead of the one saved for it.')),
+      _flag('hidePremiumVoices', t('Hide paid voices'), LucideIcons.micOff,
+          subtitle: t('Leave out voices that need premium, unless one of your accounts has it.')),
       if (!isTV) ..._gestures(config),
       _select<double>(
         title: t('Player default speed'),
@@ -757,6 +802,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (isTV)
         _flag('playerAutoFrameRateEnabled', t('Frame rate matching (AFR)'), LucideIcons.monitorCog,
             subtitle: t('Adds a button to the player that matches the TV refresh rate to the video.')),
+      if (isTV)
+        _flag('playerPictureInPictureTV', t('Picture in picture'), LucideIcons.pictureInPicture2,
+            subtitle: hasPip
+                ? t('Adds a button to the player that shrinks the video to a small window over other apps.')
+                : t('Not supported by this device.'),
+            enabled: hasPip),
       _flag('playerVolumeNormalizationEnabled', t('Volume normalization'), LucideIcons.audioLines,
           subtitle: t('Adds a button to the player that makes loud scenes quieter and quiet dialogue louder.')),
       _configSelect<String>(

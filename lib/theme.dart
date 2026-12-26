@@ -2,6 +2,29 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api/models.dart';
 
+/// The "Accent color" setting: what is colored in the app has shades of it. The standard
+/// one is the app's own pair, red with blue for what is selected.
+enum AccentColor {
+  standard('default', 'Default', null),
+  blue('blue', 'Blue', Color(0xFF1E88E5)),
+  teal('teal', 'Teal', Color(0xFF00897B)),
+  green('green', 'Green', Color(0xFF388E3C)),
+  orange('orange', 'Orange', Color(0xFFE65100)),
+  red('red', 'Red', Color(0xFFE50000)),
+  pink('pink', 'Pink', Color(0xFFD81B60)),
+  purple('purple', 'Purple', Color(0xFFA63BBE));
+
+  const AccentColor(this.id, this.labelKey, this.color);
+
+  /// As it is stored.
+  final String id;
+  final String labelKey;
+  final Color? color;
+
+  static AccentColor of(String? id) =>
+      values.firstWhere((accent) => accent.id == id, orElse: () => standard);
+}
+
 /// The colors of one theme of the RN app (src/theme/colorsDark.ts, colors.ts).
 class AppPalette {
   const AppPalette._({
@@ -18,6 +41,9 @@ class AppPalette {
     required this.secondary,
     required this.tertiary,
     required this.textOnTertiary,
+    this.switchedOn = const Color(0xFF7FCFFF),
+    this.progress = const Color(0xFF0283D1),
+    this.buffered = const Color(0xFFF97F87),
     required this.thumbnail,
     required this.border,
     required this.darkBorder,
@@ -67,6 +93,44 @@ class AppPalette {
     drawer: Color(0xFFF0F0F0),
   );
 
+  /// The palette with everything colored by [accent] instead; made once, so that it can be
+  /// told from another by identity.
+  AppPalette withAccent(AccentColor accent) => accent == AccentColor.standard
+      ? this
+      : _accented.putIfAbsent((isDark, accent), () => _colored(accent.color!));
+
+  static final Map<(bool, AccentColor), AppPalette> _accented = {};
+
+  AppPalette _colored(Color accent) {
+    Color toward(Color other, double part) => Color.lerp(accent, other, part)!;
+    const Color black = Color(0xFF000000);
+    const Color white = Color(0xFFFFFFFF);
+    return AppPalette._(
+      isDark: isDark,
+      background: background,
+      backgroundLight: backgroundLight,
+      backgroundLighter: backgroundLighter,
+      surfaceHigh: surfaceHigh,
+      focused: focused,
+      text: text,
+      textSecondary: textSecondary,
+      textFocused: textFocused,
+      // Under light text in the dark theme, and dark text in the light one.
+      primary: isDark ? toward(black, 0.4) : toward(white, 0.4),
+      secondary: accent,
+      tertiary: isDark ? toward(black, 0.72) : toward(white, 0.65),
+      textOnTertiary: isDark ? toward(white, 0.75) : toward(black, 0.75),
+      switchedOn: toward(white, 0.5),
+      progress: accent,
+      buffered: toward(white, 0.5),
+      thumbnail: thumbnail,
+      border: border,
+      darkBorder: darkBorder,
+      button: button,
+      drawer: drawer,
+    );
+  }
+
   final bool isDark;
   final Color background;
   final Color backgroundLight;
@@ -80,6 +144,9 @@ class AppPalette {
   final Color secondary;
   final Color tertiary;
   final Color textOnTertiary;
+  final Color switchedOn;
+  final Color progress;
+  final Color buffered;
   final Color thumbnail;
   final Color border;
   final Color darkBorder;
@@ -113,6 +180,18 @@ abstract final class AppColors {
   /// Selected (not focused) tabs and drawer items.
   static Color get tertiary => palette.tertiary;
   static Color get textOnTertiary => palette.textOnTertiary;
+
+  /// The track of a switch that is on.
+  static Color get switchedOn => palette.switchedOn;
+
+  /// The outline that says how much of an episode was watched.
+  static Color get progress => palette.progress;
+
+  /// What is loaded ahead on the seek bar.
+  static Color get buffered => palette.buffered;
+
+  /// Something wrong or new; red whatever the accent.
+  static const Color alert = Color(0xFFE50000);
   static Color get thumbnail => palette.thumbnail;
   static Color get border => palette.border;
   static Color get darkBorder => palette.darkBorder;

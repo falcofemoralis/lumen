@@ -16,8 +16,10 @@ enum BackupSection {
   settingsPlayer('Player settings'),
   settingsOther('Other settings'),
   bookmarks('Local bookmarks'),
+  watchHistory('Watch history'),
   comments('My comments'),
-  notifications('Notifications');
+  notifications('Notifications'),
+  playerTime('Playback progress');
 
   const BackupSection(this._titleKey);
 
@@ -28,9 +30,11 @@ enum BackupSection {
 }
 
 const String _localBookmarksKey = 'localBookmarks';
+const String _localHistoryKey = 'localHistory';
 const String _localCommentsKey = 'localComments';
 
 const Set<String> _networkKeys = {'strictConnectionCheck'};
+const Set<String> _playerKeys = {'hidePremiumVoices'};
 const Set<String> _otherKeys = {'checkForUpdates', 'isFirestore'};
 
 /// About this device and not about what the user likes: never part of a backup.
@@ -50,7 +54,7 @@ BackupSection? _sectionOf(String key) {
   if (_networkKeys.contains(key)) return BackupSection.settingsNetwork;
   if (_otherKeys.contains(key)) return BackupSection.settingsOther;
   if (key.startsWith('downloads')) return BackupSection.settingsDownloads;
-  if (key.startsWith('player')) return BackupSection.settingsPlayer;
+  if (key.startsWith('player') || _playerKeys.contains(key)) return BackupSection.settingsPlayer;
   return BackupSection.settingsAppearance;
 }
 
@@ -112,6 +116,41 @@ Map<String, Object?>? sanitizeBookmarks(Object? raw) {
   };
 }
 
+/// The history of the local mode, with the films there is a page to open for.
+List<Object?>? _watchHistory(Object? raw) => raw is! List
+    ? null
+    : [
+        for (final Object? item in raw)
+          if (item case {'id': String _, 'link': String _, 'title': String _, 'updatedAt': num _}) item,
+      ];
+
+/// Where every film was stopped (see PlayerStorage), down to the positions that are whole.
+List<Map<String, Object?>>? sanitizePlayerTime(Object? raw) {
+  if (raw is! List) return null;
+  bool isId(Object? value) => value == null || value is String;
+  return [
+    for (final Object? film in raw)
+      if (film case {'filmId': final String id, 'voices': final Map<Object?, Object?> voices}
+          when id.isNotEmpty)
+        {
+          'filmId': id,
+          'lastVoiceId': isId(film['lastVoiceId']) ? film['lastVoiceId'] : null,
+          'voices': {
+            for (final MapEntry<Object?, Object?> voice in voices.entries)
+              if (voice.value case {'timestamps': final Map<Object?, Object?> timestamps})
+                voice.key: {
+                  for (final String key in const ['lastSeasonId', 'lastEpisodeId'])
+                    if (isId((voice.value! as Map)[key])) key: (voice.value! as Map)[key],
+                  'timestamps': {
+                    for (final MapEntry<Object?, Object?> entry in timestamps.entries)
+                      if (entry.value case {'time': num _, 'progress': num _}) entry.key: entry.value,
+                  },
+                },
+          },
+        },
+  ];
+}
+
 List<Object?>? _comments(Object? raw) => raw is! List
     ? null
     : [
@@ -159,6 +198,8 @@ class Backup {
 
   static Object? _read(BackupSection section, Object? raw) => switch (section) {
         BackupSection.bookmarks => sanitizeBookmarks(raw),
+        BackupSection.watchHistory => _watchHistory(raw),
+        BackupSection.playerTime => sanitizePlayerTime(raw),
         BackupSection.comments => _comments(raw),
         BackupSection.notifications => _notifications(raw),
         _ => raw is Map ? raw : null,
@@ -204,6 +245,9 @@ class BackupService {
   Object _collect(BackupSection section, Map<String, Object?> config) => switch (section) {
         BackupSection.bookmarks => sanitizeBookmarks(storage.localLibrary.load(_localBookmarksKey)) ??
             const {'categories': <Object?>[], 'films': <String, Object?>{}},
+        BackupSection.watchHistory =>
+          _watchHistory(storage.localLibrary.load(_localHistoryKey)) ?? const [],
+        BackupSection.playerTime => sanitizePlayerTime(player.loadAll()) ?? const [],
         BackupSection.comments => _comments(storage.comments.load(_localCommentsKey)) ?? const [],
         BackupSection.notifications => _notifications(storage.misc.load(kNotificationsKey)) ?? const [],
         _ => {
@@ -244,6 +288,12 @@ class BackupService {
     }
     if (backup._data[BackupSection.bookmarks] case final Object bookmarks) {
       storage.localLibrary.save(_localBookmarksKey, bookmarks);
+    }
+    if (backup._data[BackupSection.watchHistory] case final Object history) {
+      storage.localLibrary.save(_localHistoryKey, history);
+    }
+    if (backup._data[BackupSection.playerTime] case final List<Map<String, Object?>> saved) {
+      player.replaceAll(saved);
     }
     if (backup._data[BackupSection.comments] case final Object comments) {
       storage.comments.save(_localCommentsKey, comments);

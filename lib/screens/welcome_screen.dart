@@ -439,7 +439,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final (IconData icon, Color? color) = switch (_check) {
       _Check.idle || _Check.running => (LucideIcons.refreshCw, null),
       _Check.valid => (LucideIcons.check, const Color(0xFF2E9E44)),
-      _Check.invalid => (LucideIcons.circleAlert, AppColors.secondary),
+      _Check.invalid => (LucideIcons.circleAlert, AppColors.alert),
     };
     return Padding(
       padding: const EdgeInsets.only(top: 8),
