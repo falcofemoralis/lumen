@@ -18,6 +18,8 @@ import '../widgets/login_form.dart';
 import '../widgets/phone_film_card.dart';
 import '../widgets/phone_poster_row.dart';
 import '../widgets/tv_button.dart';
+import '../widgets/tv_dialog.dart';
+import '../widgets/tv_picker.dart';
 import 'film_screen.dart';
 
 const double _hPadding = 24;
@@ -33,8 +35,10 @@ const double _phoneSpacing = 8;
 /// STALE_TIME.MEDIUM): resolving each one into a film card takes a request per film.
 const Duration _staleAfter = Duration(minutes: 5);
 
+enum _FilmAction { open, hide, watched, remove }
+
 /// New episodes of the series the account tracks, grouped by day (RN
-/// NotificationsScreen). Opening it clears the badge.
+/// NotificationsScreen). Opening it clears the badge; holding a film opens a menu for it.
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
@@ -127,6 +131,101 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     Navigator.of(context).push(tvRoute<void>(FilmScreen(card: card), safeArea: false));
   }
 
+  Future<void> _openMenu(FilmCard film) async {
+    final Rect? focused = FocusManager.instance.primaryFocus?.rect;
+    final _FilmAction? action = await showTvPicker<_FilmAction>(
+      context,
+      title: film.title,
+      options: [
+        TvPickerOption(t('Open'), _FilmAction.open),
+        TvPickerOption(t('Hide from updates'), _FilmAction.hide),
+        TvPickerOption(t('Mark as watched'), _FilmAction.watched),
+        TvPickerOption(t('Delete save'), _FilmAction.remove),
+      ],
+    );
+    if (action == null || !mounted) return;
+    final NotificationsNotifier notifications = ref.read(notificationsProvider.notifier);
+    switch (action) {
+      case _FilmAction.open:
+        _openFilm(film);
+      case _FilmAction.hide:
+        await _takeOff(film, focused);
+      case _FilmAction.watched:
+        // Asked on the Recent page too: it stops the notifications.
+        if (await showTvConfirm(
+          context,
+          title: film.title,
+          message: t('Are you sure you want to hide this item?'),
+        )) {
+          await _takeOff(film, focused, () => notifications.markWatched(film));
+        }
+      case _FilmAction.remove:
+        if (await showTvConfirm(
+          context,
+          title: film.title,
+          message: t('Remove this title from your watch history?'),
+          confirmLabel: t('Remove'),
+        )) {
+          await _takeOff(film, focused, () => notifications.removeFromHistory(film));
+        }
+    }
+  }
+
+  /// Takes every listed update of [film] off the page at once; they come back when [change]
+  /// fails or finds nothing to change.
+  Future<void> _takeOff(FilmCard film, Rect? focused, [Future<bool> Function()? change]) async {
+    final List<NotificationGroup>? before = _groups;
+    if (before == null || !mounted) return;
+    final NotificationsNotifier notifications = ref.read(notificationsProvider.notifier);
+    bool isFilm(NotificationItem item) => item.film?.link == film.link;
+    final List<NotificationItem> items = [
+      for (final group in before) ...group.items.where(isFilm),
+    ];
+    final List<NotificationGroup> after = [
+      for (final group in before)
+        if (group.items.where((i) => !isFilm(i)).toList() case final left
+            when left.any((i) => i.film != null))
+          NotificationGroup(date: group.date, items: left),
+    ];
+    notifications.hide(items);
+    setState(() => _groups = after);
+    if (ref.read(isTvProvider)) _refocus(focused);
+    if (change == null) return;
+
+    bool changed = false;
+    try {
+      changed = await change();
+      if (!changed) Messages.show(t('This title is not in your watch history.'));
+    } catch (error) {
+      Messages.error(error);
+    }
+    if (!changed) {
+      notifications.unhide(items);
+      // Unless it was loaded anew meanwhile.
+      if (mounted && identical(_groups, after)) setState(() => _groups = before);
+    } else if (mounted && widget.local) {
+      // A smaller library brings nothing new.
+      _libraryLinks = _currentLibraryLinks();
+    }
+  }
+
+  /// The card that was focused is mostly replaced by the next one, which keeps the focus.
+  /// When it was the last one of its day, the nearest card takes over.
+  void _refocus(Rect? from) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || from == null) return;
+      if (FocusManager.instance.primaryFocus is! FocusScopeNode?) return;
+      FocusNode? nearest;
+      double distance = double.infinity;
+      for (final FocusNode node in FocusScope.of(context).traversalDescendants) {
+        if (node is FocusScopeNode) continue;
+        final double d = (node.rect.center - from.center).distanceSquared;
+        if (d < distance) (nearest, distance) = (node, d);
+      }
+      nearest?.requestFocus();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(reconnectProvider, (_, _) {
@@ -206,6 +305,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                           width: cardWidth,
                           autofocus: takeFocus && identical(film, firstFilm),
                           onSelect: () => _openFilm(film),
+                          onLongSelect: () => _openMenu(film),
                         ),
                   ],
                 ),
@@ -262,6 +362,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                                 card: film,
                                 width: cardWidth,
                                 onSelect: () => _openFilm(film),
+                                onLongSelect: () => _openMenu(film),
                               ),
                         ],
                       ),

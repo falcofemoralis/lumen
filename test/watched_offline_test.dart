@@ -218,6 +218,40 @@ void main() {
       await share().flush();
       expect(((saved()['voices']! as Map)['56'] as Map)['lastEpisodeId'], '2');
     });
+
+    test('a reset takes the film back to its start on every device', () async {
+      final TimeShare phone = share();
+      phone.push('1', testVoice('56', '1', '2'), 100, 10);
+      await phone.flush();
+      phone.reset('1', DateTime.now());
+      phone.push('1', testVoice('56', '1', '1'), 7, 1);
+      await phone.flush();
+      final Map<String, Object?> shared = saved();
+      expect((((shared['voices']! as Map)['56'] as Map)['timestamps'] as Map).keys, ['1-1']);
+
+      // A device that still has the old positions.
+      final Map<String, Object?> old = PlayerStorage.withPosition(null,
+          filmId: '1', voice: testVoice('56', '1', '3'), time: 9, progress: 1, deviceId: 'tv');
+      final Map<String, Object?> merged = PlayerStorage.merged(old, shared, deviceId: 'tv');
+      expect((((merged['voices']! as Map)['56'] as Map)['timestamps'] as Map).keys, ['1-1']);
+      // The same reset does not do it twice.
+      final Map<String, Object?> later = PlayerStorage.withPosition(merged,
+          filmId: '1', voice: testVoice('56', '1', '2'), time: 9, progress: 1, deviceId: 'tv');
+      final Map<String, Object?> again = PlayerStorage.merged(later, shared, deviceId: 'tv');
+      expect((((again['voices']! as Map)['56'] as Map)['timestamps'] as Map).keys, ['1-1', '1-2']);
+    });
+
+    test('a reset without a connection takes the waiting positions along', () async {
+      failures = 100;
+      final TimeShare offline = share();
+      storage.misc.save(kPendingPositionsKey, {
+        for (final String film in ['1', '2'])
+          '$film|56|1-2': {'filmId': film, 'voiceId': '56', 'time': 100, 'progress': 10, 'at': 0},
+      });
+      offline.reset('1', DateTime.now());
+      expect(storage.misc.loadMap(kPendingPositionsKey)!.keys, ['2|56|1-2', '1|reset']);
+      expect(await offline.pull('1'), isFalse, reason: 'or the old ones would be back');
+    });
   });
 
   test('dates of the shared positions', () {

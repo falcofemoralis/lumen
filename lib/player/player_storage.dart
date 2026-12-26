@@ -30,6 +30,7 @@ class PlayerStorage {
   static const String _savedTimeKey = 'playerTime';
   static const String _qualityKey = 'playerQuality';
   static const String _deviceIdKey = 'deviceId';
+  static const String _resetAtKey = 'resetAt';
 
   StoreBox get _box => _storage.player;
 
@@ -81,6 +82,17 @@ class PlayerStorage {
   }
 
   Map<String, Object?>? load(String filmId) => _box.loadMap(_filmKey(filmId));
+
+  /// Forgets every position in the film. When that was is kept, for the devices that share
+  /// positions to forget theirs too (see [merged]).
+  void reset(String filmId, DateTime at) => _box.save(_filmKey(filmId), emptied(filmId, at));
+
+  static Map<String, Object?> emptied(String filmId, DateTime at) => {
+        'filmId': filmId,
+        'voices': <String, Object?>{},
+        'lastVoiceId': null,
+        _resetAtKey: at.millisecondsSinceEpoch,
+      };
 
   Map<String, Object?>? _timestamp(Map<String, Object?>? saved, FilmVoice voice) {
     final Object? voices = saved?['voices'];
@@ -190,6 +202,13 @@ class PlayerStorage {
   }) {
     Map<String, Object?> map(Object? value) =>
         value is Map ? value.cast<String, Object?>() : const {};
+    int resetAt(Map<String, Object?>? saved) => switch (saved?[_resetAtKey]) {
+          final num at => at.toInt(),
+          _ => 0,
+        };
+    // The film was reset on another device since: all there is here is from before that.
+    if (resetAt(shared) > resetAt(local)) local = null;
+
     bool ours(Object? timestamp) => map(timestamp)['deviceId'] == deviceId;
 
     final Map<String, Object?> voices = {...map(local?['voices'])};

@@ -149,6 +149,18 @@ class TimeShare {
     unawaited(flush());
   }
 
+  /// Shares that the film starts over: its positions are gone, those still waiting too.
+  void reset(String filmId, DateTime at) {
+    if (!isActive) return;
+    _pending = {
+      for (final p in _pending.entries)
+        if (p.value case final Map<Object?, Object?> position when position['filmId'] != filmId)
+          p.key: position,
+      '$filmId|reset': {'filmId': filmId, 'reset': true, 'at': at.millisecondsSinceEpoch},
+    };
+    unawaited(flush());
+  }
+
   /// Shares what is waiting, one after the other, as each adds to the stored document. Never
   /// throws.
   Future<void> flush() => _pushes = _pushes.then((_) async {
@@ -186,6 +198,11 @@ class TimeShare {
         isOutdated(at, saved: shared.saved, updatedAt: shared.updatedAt, deviceId: _storage.deviceId)) {
       return;
     }
+    if (position['reset'] == true) {
+      // Nothing to reset when nothing was shared.
+      if (shared.saved != null) await _save(url, PlayerStorage.emptied(filmId, at), at);
+      return;
+    }
 
     final Map<String, Object?> saved = PlayerStorage.withPosition(
       shared.saved,
@@ -195,6 +212,10 @@ class TimeShare {
       progress: (position['progress']! as num).toDouble(),
       deviceId: _storage.deviceId,
     );
+    await _save(url, saved, at);
+  }
+
+  Future<void> _save(String url, Map<String, Object?> saved, DateTime at) async {
     final Response<String> response = await _dio.patch<String>(
       url,
       options: Options(contentType: Headers.jsonContentType),

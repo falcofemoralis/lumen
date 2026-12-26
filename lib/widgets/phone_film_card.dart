@@ -34,12 +34,14 @@ class PhoneFilmCard extends StatelessWidget {
     required this.card,
     required this.width,
     this.onSelect,
+    this.onLongSelect,
     this.hidden = false,
   });
 
   final FilmCard card;
   final double width;
   final VoidCallback? onSelect;
+  final VoidCallback? onLongSelect;
 
   /// From a country the user chose not to see: a placeholder in its place.
   final bool hidden;
@@ -60,6 +62,7 @@ class PhoneFilmCard extends StatelessWidget {
     final String info = card.info ?? '';
     return TvFocusable(
       onSelect: onSelect,
+      onLongSelect: onLongSelect,
       ripple: const BorderRadius.all(Radius.circular(12)),
       builder: (context, focused) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,

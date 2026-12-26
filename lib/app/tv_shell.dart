@@ -57,11 +57,12 @@ const List<_Destination> _destinations = [
   _Destination('Recent', LucideIcons.history, _Slot.middle),
   _Destination('Search', LucideIcons.search, _Slot.middle),
   _Destination('Bookmarks', LucideIcons.folderHeart, _Slot.middle),
+  _Destination('Downloads', LucideIcons.download, _Slot.middle),
   _Destination('Settings', LucideIcons.settings, _Slot.bottom),
 ];
 
-/// What the drawer holds between the account and the settings, for its order to be changed in
-/// the settings.
+/// What the drawer can hold between the account and the settings, to be arranged in the
+/// settings.
 List<ReorderItem> get tvNavigationItems => [
       for (final d in _destinations)
         if (d.slot == _Slot.middle) (id: d.labelKey, label: d.label, icon: d.icon),
@@ -69,6 +70,8 @@ List<ReorderItem> get tvNavigationItems => [
 
 const int _accountIndex = 0;
 const int _homeIndex = 2;
+final int _downloadsIndex =
+    _destinations.indexWhere((d) => d.slot == _Slot.middle && d.labelKey == 'Downloads');
 final int _searchIndex = _destinations.indexWhere((d) => d.labelKey == 'Search');
 
 /// Root TV layout: a collapsed icon rail on the left that expands over the content while
@@ -147,7 +150,7 @@ class _TvShellState extends ConsumerState<TvShell> with ShellActions {
   /// Settings have to stay reachable without a connection (the connection check and the
   /// provider are set there), and so does the account page (downloads, own comments).
   static Widget _offlineGated(int index, Widget page) => switch (_destinations[index].labelKey) {
-        'You' || 'Settings' => page,
+        'You' || 'Settings' || 'Downloads' => page,
         _ => OfflineGate(child: page),
       };
 
@@ -158,6 +161,7 @@ class _TvShellState extends ConsumerState<TvShell> with ShellActions {
         'Recent' => const RecentScreen(),
         'Search' => SearchScreen(key: _searchKey),
         'Bookmarks' => const BookmarksScreen(),
+        'Downloads' => const DownloadsScreen(),
         'Settings' => const SettingsScreen(),
         _ => PlaceholderScreen(
             title: _destinations[index].label,
@@ -170,13 +174,25 @@ class _TvShellState extends ConsumerState<TvShell> with ShellActions {
   late int _selected = _initialIndex();
 
   int _initialIndex() {
+    final DeviceConfig config = ref.read(configProvider);
     final String route = ref.read(appReloadProvider.notifier).takePage() ??
-        ref.read(configProvider).string('initialRoute') ??
-        'Home';
+        startRoute(
+          config.string('initialRoute') ?? 'Home',
+          [for (final d in _destinations) if (d.slot == _Slot.middle) d.labelKey],
+          config.strings('tvNavigationOrder'),
+          _hiddenIn(config),
+        );
     final String label = route == 'Account' ? 'You' : route;
     final int index = _destinations.indexWhere((d) => d.labelKey == label);
     return index < 0 ? _homeIndex : index;
   }
+
+  /// The items turned off. In the local mode the downloads are on top already.
+  static List<String> _hiddenIn(DeviceConfig config) => [
+        ...config.strings('tvNavigationHidden'),
+        if (config.isLocalLibrary) _destinations[_downloadsIndex].labelKey,
+      ];
+
   bool _drawerOpen = false;
 
   @override
@@ -238,13 +254,17 @@ class _TvShellState extends ConsumerState<TvShell> with ShellActions {
   Widget build(BuildContext context) {
     final bool local = ref.watch(configProvider.select((c) => c.isLocalLibrary));
     ref.listen(
-      configProvider.select((c) => c.strings('tvNavigationOrder').join(',')),
+      configProvider.select((c) => (c.strings('tvNavigationOrder').join(','), _hiddenIn(c).join(','))),
       (_, _) => tvTraversalPolicy.forgetSteps(_itemNodes[_selected]),
     );
     ref.listen(configProvider.select((c) => c.isLocalLibrary), (_, _) {
       // What was opened from the account page goes with it.
       _navigatorKeys[_accountIndex].currentState?.popUntil((route) => route.isFirst);
     });
+    final List<String> hidden =
+        ref.watch(configProvider.select((c) => _hiddenIn(c).join(','))).split(',');
+    // One that is turned off may still be opened by another app (a search).
+    bool isShown(int i) => !hidden.contains(_destinations[i].labelKey) || i == _selected;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: _onBack,
@@ -259,7 +279,7 @@ class _TvShellState extends ConsumerState<TvShell> with ShellActions {
                 onEdge: (direction) =>
                     direction == TraversalDirection.left &&
                     (_drawerKey.currentState?.requestEntry() ?? false),
-                child: _buildPages(),
+                child: _buildPages(isShown),
               ),
             ),
             Positioned(
@@ -284,6 +304,7 @@ class _TvShellState extends ConsumerState<TvShell> with ShellActions {
                   avatar: local ? null : ref.watch(profileProvider).value?.avatar,
                   itemNodes: _itemNodes,
                   order: ref.watch(configProvider.select((c) => c.strings('tvNavigationOrder').join(','))).split(','),
+                  isShown: isShown,
                   onFocusItem: _showPage,
                   onSelect: (index) {
                     _showPage(index);
@@ -299,16 +320,19 @@ class _TvShellState extends ConsumerState<TvShell> with ShellActions {
   }
 
   /// Pages stay alive when switching (like tabs). Hidden pages are excluded from focus
-  /// and their animations are paused.
-  Widget _buildPages() {
+  /// and their animations are paused. Those turned off are not built, so they load nothing.
+  Widget _buildPages(bool Function(int index) isShown) {
     return IndexedStack(
       index: _selected,
       children: [
         for (int i = 0; i < _destinations.length; i++)
-          ExcludeFocus(
-            excluding: i != _selected,
-            child: TickerMode(enabled: i == _selected, child: _pages[i]),
-          ),
+          if (isShown(i))
+            ExcludeFocus(
+              excluding: i != _selected,
+              child: TickerMode(enabled: i == _selected, child: _pages[i]),
+            )
+          else
+            const SizedBox.shrink(),
       ],
     );
   }
@@ -330,6 +354,7 @@ class _Drawer extends StatelessWidget {
     required this.selected,
     required this.itemNodes,
     required this.order,
+    required this.isShown,
     required this.onFocusItem,
     required this.onSelect,
     this.notificationsBadge = 0,
@@ -352,6 +377,7 @@ class _Drawer extends StatelessWidget {
 
   /// Label keys of the items in the middle, as the user arranged them.
   final List<String> order;
+  final bool Function(int index) isShown;
   final ValueChanged<int> onFocusItem;
   final ValueChanged<int> onSelect;
 
@@ -392,7 +418,7 @@ class _Drawer extends StatelessWidget {
   Iterable<Widget> _items(_Slot slot) sync* {
     final List<int> indexes = [
       for (int i = 0; i < _destinations.length; i++)
-        if (_destinations[i].slot == slot) i,
+        if (_destinations[i].slot == slot && isShown(i)) i,
     ];
     for (final int i in inOrder(indexes, order, (i) => _destinations[i].labelKey)) {
       yield _DrawerItem(

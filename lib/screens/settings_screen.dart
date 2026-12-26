@@ -6,7 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../api/models.dart';
 import '../api/providers.dart';
 import '../api/rezka/rezka_api.dart';
-import '../app/phone_shell.dart' show phoneNavigationItems;
+import '../app/phone_shell.dart' show kPhoneLockedTab, phoneNavigationItems;
 import '../app/tv_shell.dart' show tvNavigationItems;
 import '../core/app_reload.dart';
 import '../core/config.dart';
@@ -14,6 +14,7 @@ import '../core/i18n.dart';
 import '../core/links.dart';
 import '../core/local_library.dart';
 import '../core/messages.dart';
+import '../core/ordering.dart';
 import '../core/providers.dart';
 import '../core/session.dart';
 import '../downloads/downloads.dart';
@@ -359,6 +360,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final DeviceConfig config = ref.watch(configProvider);
     final AccentColor accent = AccentColor.of(config.string('accentColor'));
     final String navigationKey = config.isTV ? 'tvNavigationOrder' : 'mobileNavigationOrder';
+    final String tabsOffKey = config.isTV ? 'tvNavigationHidden' : 'mobileNavigationHidden';
+    final List<ReorderItem> tabs = config.isTV ? tvNavigationItems : phoneNavigationItems;
+    final List<String> tabsOff = config.strings(tabsOffKey);
     final List<String> hidden = config.strings('hiddenCountries');
     return [
       _select<String>(
@@ -399,18 +403,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _reloadApp();
         },
       ),
-      _configSelect<String>('initialRoute', t('Initial route'), LucideIcons.route, [
-        // The account is the first item of the TV's drawer, and the last tab of a phone.
-        if (config.isTV) ...[
-          TvPickerOption(t('Account'), 'Account'),
-          TvPickerOption(t('Notifications'), 'Notifications'),
+      _select<String>(
+        title: t('Initial route'),
+        icon: LucideIcons.route,
+        value: startRoute(
+          config.string('initialRoute') ?? 'Home',
+          [for (final tab in tabs) tab.id],
+          config.strings(navigationKey),
+          tabsOff,
+        ),
+        options: [
+          // The first item of the TV's drawer, and a tab of a phone.
+          if (config.isTV) TvPickerOption(t('Account'), 'Account'),
+          for (final tab in tabs)
+            if (!tabsOff.contains(tab.id)) TvPickerOption(tab.label, tab.id),
         ],
-        TvPickerOption(t('Home'), 'Home'),
-        TvPickerOption(t('Recent'), 'Recent'),
-        TvPickerOption(t('Search'), 'Search'),
-        TvPickerOption(t('Bookmarks'), 'Bookmarks'),
-        if (!config.isTV) TvPickerOption(t('Account'), 'Account'),
-      ]),
+        onChange: (route) => _config.set('initialRoute', route),
+      ),
       SettingTile(
         title: t('Home tabs order'),
         subtitle: t('The first one opens on start.'),
@@ -424,15 +433,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
       SettingTile(
-        title: t('Navigation order'),
-        subtitle: t('Change the order of the items in the navigation bar.'),
+        title: t('Navigation tabs'),
+        subtitle: t('Choose which tabs the navigation bar has, and their order.'),
         icon: LucideIcons.listOrdered,
         onSelect: () => showSettingReorder(
           context,
-          title: t('Navigation order'),
-          items: config.isTV ? tvNavigationItems : phoneNavigationItems,
+          title: t('Navigation tabs'),
+          items: tabs,
           order: config.strings(navigationKey),
           onChanged: (order) => _config.set(navigationKey, order),
+          hidden: tabsOff,
+          hiddenByDefault: (DeviceConfig.defaults[tabsOffKey]! as List).cast<String>(),
+          locked: config.isTV ? const {} : const {kPhoneLockedTab},
+          onHiddenChanged: (hidden) => _config.set(tabsOffKey, hidden),
         ),
       ),
       if (!config.isTV)
@@ -485,6 +498,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           subtitle: t('Show the age a film is rated for on its page.')),
       _flag('isContinueBtnEnabled', t('Continue button enabled'), LucideIcons.arrowRight,
           subtitle: t('Toggle continue button.')),
+      _flag('isResetProgressBtnEnabled', t('Reset timecodes button'), LucideIcons.rotateCcw,
+          subtitle: t('Adds a button to the film page that makes every episode start from the beginning.')),
       _flag(config.isTV ? 'commentPostingTV' : 'commentPostingMobile', t('Enable ability to add comments'), LucideIcons.messageSquarePlus,
           subtitle: t('Toggle writing comments and replies.')),
       if (config.isTV && ref.read(tvChannelsProvider).isSupported) ...[

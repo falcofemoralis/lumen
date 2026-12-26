@@ -12,6 +12,7 @@ import 'package:lumen/core/ordering.dart';
 import 'package:lumen/core/providers.dart';
 import 'package:lumen/player/player_storage.dart';
 import 'package:lumen/screens/settings/reorder_dialog.dart';
+import 'package:lumen/screens/settings/setting_tiles.dart';
 import 'package:lumen/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,6 +47,28 @@ void main() {
     expect(inOrder(['a', 'b', 'c'], [''], self), ['a', 'b', 'c']);
     expect(inOrder(['a', 'b', 'c'], ['c', 'gone', 'a', 'a'], self), ['c', 'a', 'b']);
     expect(inOrder(['new', 'a', 'b'], ['b', 'a'], self), ['new', 'b', 'a']);
+  });
+
+  test('the tab to start on', () {
+    const List<String> tabs = ['Home', 'Search', 'Downloads'];
+    expect(startRoute('Home', tabs, const [], const ['Search']), 'Home');
+    expect(startRoute('Home', tabs, const [], const ['Home']), 'Search');
+    expect(startRoute('Home', tabs, const ['Downloads', 'Home', 'Search'], const ['Home']),
+        'Downloads');
+    expect(startRoute('Home', tabs, const [], tabs), 'Account');
+    expect(startRoute('Settings', tabs, const [], const ['Home']), 'Settings');
+  });
+
+  test('a reset film has no progress', () {
+    final MemoryStorage storage = MemoryStorage();
+    final PlayerStorage player = PlayerStorage(storage);
+    player.save('7', testVoice('56', '1', '2'), 100, 10);
+    player.save('8', testVoice('56', '1', '2'), 100, 10);
+    player.reset('7', DateTime.now());
+    expect(player.hasProgress('7'), isFalse);
+    expect(player.lastWatched('7'), isNull);
+    expect(player.resumeTime('7', testVoice('56', '1', '2')), 0);
+    expect(player.hasProgress('8'), isTrue);
   });
 
   test('accents: the standard one changes nothing, others are made once', () {
@@ -147,7 +170,11 @@ void main() {
     );
   });
 
-  Future<List<List<String>>> open(WidgetTester tester, {required bool isTV}) async {
+  Future<List<List<String>>> open(
+    WidgetTester tester, {
+    required bool isTV,
+    ValueChanged<List<String>>? onHidden,
+  }) async {
     final MemoryStorage storage = MemoryStorage();
     storage.config.save(DeviceConfig.storageKey, {'isConfigured': true, 'isTV': isTV});
     final List<List<String>> reported = [];
@@ -171,6 +198,10 @@ void main() {
                 ],
                 order: const [],
                 onChanged: reported.add,
+                hidden: const ['c'],
+                hiddenByDefault: const ['c'],
+                locked: const {'b'},
+                onHiddenChanged: onHidden,
               ),
               child: const Text('open'),
             ),
@@ -223,6 +254,51 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Bb'), findsNothing);
+  });
+
+  testWidgets('tabs on and off with a remote', (tester) async {
+    List<String>? hidden;
+    final List<List<String>> reported =
+        await open(tester, isTV: true, onHidden: (ids) => hidden = ids);
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byType(SettingToggle), findsNWidgets(2), reason: 'one is locked');
+    await press(LogicalKeyboardKey.arrowRight);
+    await press(LogicalKeyboardKey.enter);
+    expect(hidden, unorderedEquals(['a', 'c']));
+    await press(LogicalKeyboardKey.enter);
+    expect(hidden, ['c']);
+    // Past the locked one, which has no switch.
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.arrowRight);
+    await press(LogicalKeyboardKey.enter);
+    expect(hidden, isEmpty);
+    expect(reported, isEmpty, reason: 'the order is left alone');
+    // Moving still works next to the switches.
+    await press(LogicalKeyboardKey.arrowLeft);
+    await press(LogicalKeyboardKey.enter);
+    await press(LogicalKeyboardKey.arrowUp);
+    await press(LogicalKeyboardKey.enter);
+    expect(reported, [['a', 'c', 'b']]);
+
+    await tester.tap(find.text('Default'));
+    await tester.pumpAndSettle();
+    expect(reported.last, isEmpty);
+    expect(hidden, ['c']);
+  });
+
+  testWidgets('tabs on and off on a phone', (tester) async {
+    List<String>? hidden;
+    final List<List<String>> reported =
+        await open(tester, isTV: false, onHidden: (ids) => hidden = ids);
+    await tester.tap(find.byType(SettingToggle).first);
+    await tester.pumpAndSettle();
+    expect(hidden, unorderedEquals(['a', 'c']));
+    expect(reported, isEmpty);
   });
 
   testWidgets('reorder on a phone: drag', (tester) async {

@@ -10,6 +10,7 @@ import '../core/notifications.dart';
 import '../core/ordering.dart';
 import '../core/session.dart';
 import '../screens/bookmarks_screen.dart';
+import '../screens/downloads_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/phone_account_screen.dart';
@@ -26,12 +27,14 @@ import 'routes.dart';
 import 'shell_common.dart';
 
 /// The tabs of the bottom bar, in their default order (RN NavigationBar on phones). The names
-/// are the values of the "Initial route" and "Navigation order" settings.
+/// are the values of the "Initial route" and "Navigation tabs" settings.
 enum _Tab {
   home('Home', LucideIcons.house),
   search('Search', LucideIcons.search),
   bookmarks('Bookmarks', LucideIcons.folderHeart),
   recent('Recent', LucideIcons.history),
+  notifications('Notifications', LucideIcons.bell),
+  downloads('Downloads', LucideIcons.download),
   account('Account', LucideIcons.circleUserRound);
 
   const _Tab(this.route, this.icon);
@@ -40,7 +43,10 @@ enum _Tab {
   final IconData icon;
 }
 
-/// What the bottom bar holds, for its order to be changed in the settings.
+/// The way to the settings: this tab cannot be turned off.
+const String kPhoneLockedTab = 'Account';
+
+/// What the bottom bar can hold, to be arranged in the settings.
 List<ReorderItem> get phoneNavigationItems =>
     [for (final _Tab tab in _Tab.values) (id: tab.route, label: t(tab.route), icon: tab.icon)];
 
@@ -78,11 +84,15 @@ class _PhoneShellState extends ConsumerState<PhoneShell> with ShellActions {
 
   /// The account tab leads to settings and downloads, which work without a connection.
   static Widget _offlineGated(_Tab tab, Widget page) =>
-      tab == _Tab.account ? page : OfflineGate(child: page);
+      tab == _Tab.account || tab == _Tab.downloads ? page : OfflineGate(child: page);
 
   Widget _rootOf(_Tab tab) => switch (tab) {
         // Films scroll behind the status bar.
-        _Tab.home || _Tab.bookmarks || _Tab.recent => _screenOf(tab),
+        _Tab.home ||
+        _Tab.bookmarks ||
+        _Tab.recent ||
+        _Tab.notifications ||
+        _Tab.downloads => _screenOf(tab),
         _ => BelowStatusBar(child: _screenOf(tab)),
       };
 
@@ -91,6 +101,8 @@ class _PhoneShellState extends ConsumerState<PhoneShell> with ShellActions {
         _Tab.search => SearchScreen(key: _searchKey),
         _Tab.bookmarks => const BookmarksScreen(),
         _Tab.recent => const RecentScreen(),
+        _Tab.notifications => const NotificationsScreen(),
+        _Tab.downloads => const DownloadsScreen(),
         _Tab.account => const PhoneAccountScreen(),
       };
 
@@ -98,22 +110,23 @@ class _PhoneShellState extends ConsumerState<PhoneShell> with ShellActions {
   void initState() {
     super.initState();
     // The page handed over by an app reload, else the "Initial route" setting.
+    final DeviceConfig config = ref.read(configProvider);
     final String route = ref.read(appReloadProvider.notifier).takePage() ??
-        ref.read(configProvider).string('initialRoute') ??
-        _Tab.home.route;
-    // These two are no tabs here but pages opened from the account.
-    final Widget? page = switch (route) {
-      'Settings' => const SettingsScreen(),
-      'Notifications' => const NotificationsScreen(),
-      _ => null,
-    };
-    _selected = page != null
+        startRoute(
+          config.string('initialRoute') ?? _Tab.home.route,
+          [for (final _Tab tab in _Tab.values) tab.route],
+          config.strings('mobileNavigationOrder'),
+          config.strings('mobileNavigationHidden'),
+        );
+    // The settings are no tab here but a page opened from the account.
+    final bool settings = route == 'Settings';
+    _selected = settings
         ? _Tab.account
         : _Tab.values.firstWhere((tab) => tab.route == route, orElse: () => _Tab.home);
-    if (page != null) {
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => currentNavigator
-              ?.push(tvRoute<void>(page, safeArea: page is! NotificationsScreen)));
+    if (settings) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => currentNavigator?.push(tvRoute<void>(const SettingsScreen())),
+      );
     }
     listenToLaunchRequests();
     HardwareKeyboard.instance.addHandler(_onKey);
@@ -198,6 +211,12 @@ class _PhoneShellState extends ConsumerState<PhoneShell> with ShellActions {
       _navigatorKeys[_Tab.account]!.currentState?.popUntil((route) => route.isFirst);
     });
     final bool local = ref.watch(configProvider.select((c) => c.isLocalLibrary));
+    final List<String> order = ref
+        .watch(configProvider.select((c) => c.strings('mobileNavigationOrder').join(',')))
+        .split(',');
+    final List<String> hidden = ref
+        .watch(configProvider.select((c) => c.strings('mobileNavigationHidden').join(',')))
+        .split(',');
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: _onBack,
@@ -223,11 +242,11 @@ class _PhoneShellState extends ConsumerState<PhoneShell> with ShellActions {
           ),
         ),
         bottomNavigationBar: _BottomBar(
-          tabs: inOrder(
-            _Tab.values,
-            ref.watch(configProvider.select((c) => c.strings('mobileNavigationOrder').join(','))).split(','),
-            (tab) => tab.route,
-          ),
+          tabs: [
+            for (final _Tab tab in inOrder(_Tab.values, order, (tab) => tab.route))
+              // One that is turned off may still be opened by another app (a search).
+              if (!hidden.contains(tab.route) || tab == _selected) tab,
+          ],
           selected: _selected,
           badge: ref.watch(notificationsProvider),
           avatar: local ? null : ref.watch(profileProvider).value?.avatar,
@@ -260,7 +279,7 @@ class _BottomBar extends StatelessWidget {
   final List<_Tab> tabs;
   final _Tab selected;
 
-  /// New tracked series episodes, shown on the account.
+  /// New tracked series episodes, shown on their own tab or, without it, on the account.
   final int badge;
 
   /// The signed-in account's picture, instead of the icon.
@@ -305,7 +324,19 @@ class _BottomBar extends StatelessWidget {
                                     : 0.7,
                                 duration: const Duration(milliseconds: 150),
                                 child: Center(
-                                  child: tab == _Tab.account ? _account() : _icon(tab),
+                                  child: tab == _badgeTab && badge > 0
+                                      ? Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            _content(tab),
+                                            Positioned(
+                                              right: -8,
+                                              top: -6,
+                                              child: CountBadge(count: badge),
+                                            ),
+                                          ],
+                                        )
+                                      : _content(tab),
                                 ),
                               ),
                             ),
@@ -322,28 +353,20 @@ class _BottomBar extends StatelessWidget {
     );
   }
 
-  Widget _icon(_Tab tab) => Icon(tab.icon, size: 26, color: AppColors.text);
+  _Tab get _badgeTab => tabs.contains(_Tab.notifications) ? _Tab.notifications : _Tab.account;
 
-  Widget _account() {
-    final String? avatar = this.avatar;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        if (avatar == null)
-          _icon(_Tab.account)
-        else
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: selected == _Tab.account ? AppColors.focused : const Color(0x00000000),
-            ),
-            child: avatar.isEmpty
-                ? ClipOval(child: Image.asset('assets/images/no_avatar.png', width: 22, height: 22))
-                : PosterImage(url: avatar, width: 22, height: 22, circle: true),
-          ),
-        if (badge > 0) Positioned(right: -8, top: -6, child: CountBadge(count: badge)),
-      ],
+  Widget _content(_Tab tab) {
+    final String? avatar = tab == _Tab.account ? this.avatar : null;
+    if (avatar == null) return Icon(tab.icon, size: 26, color: AppColors.text);
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected == _Tab.account ? AppColors.focused : const Color(0x00000000),
+      ),
+      child: avatar.isEmpty
+          ? ClipOval(child: Image.asset('assets/images/no_avatar.png', width: 22, height: 22))
+          : PosterImage(url: avatar, width: 22, height: 22, circle: true),
     );
   }
 }

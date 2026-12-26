@@ -324,6 +324,22 @@ class LocalHistoryNotifier extends Notifier<List<LocalHistoryItem>> {
 
   void setWatched(String filmId, bool watched) =>
       _set([for (final i in state) i.id == filmId ? i.withWatched(watched) : i]);
+
+  /// [film] is done with, also when it has not been watched here (it is only bookmarked).
+  void markWatched(FilmCard film) {
+    if (state.any((i) => i.id == film.id)) return setWatched(film.id, true);
+    _set([
+      LocalHistoryItem(
+        id: film.id,
+        link: film.link,
+        poster: film.poster,
+        title: film.title,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+        isWatched: true,
+      ),
+      ...state,
+    ].take(kMaxLocalHistoryItems).toList());
+  }
 }
 
 final NotifierProvider<LocalHistoryNotifier, List<LocalHistoryItem>> localHistoryProvider =
@@ -388,7 +404,32 @@ Set<String> localFilmLinks(LocalBookmarks bookmarks, List<LocalHistoryItem> hist
         if (item.link.isNotEmpty) normalizeFilmLink(item.link),
     }..removeAll([for (final i in history) if (i.isWatched) normalizeFilmLink(i.link)]);
 
+/// What tells whether two links are of the same film: its number on the site, as the rest of
+/// the path may name a voice (the account's history) or differ between mirrors.
+String filmKeyOf(String link) {
+  final String path = normalizeFilmLink(link);
+  return RegExp(r'/(\d+)-').firstMatch(path)?.group(1) ?? path;
+}
+
 final RegExp _episodeMarker = RegExp(r'(\d+(?:-\d+)?)\s*сери\S*');
+
+/// An episode of a series in the updates, in whichever voice.
+String updateKeyOf(NotificationItem item) {
+  final String info = item.info ?? '';
+  final RegExpMatch? episode = _episodeMarker.firstMatch(info);
+  return '${filmKeyOf(item.link)}|${episode == null ? info : info.substring(0, episode.end)}';
+}
+
+/// [groups] without the updates the user took off the list, by their [updateKeyOf].
+List<NotificationGroup> withoutHiddenUpdates(List<NotificationGroup> groups, Set<String> hidden) =>
+    hidden.isEmpty
+        ? groups
+        : [
+            for (final NotificationGroup group in groups)
+              if (group.items.where((i) => !hidden.contains(updateKeyOf(i))).toList()
+                  case final List<NotificationItem> items when items.isNotEmpty)
+                NotificationGroup(date: group.date, items: items),
+          ];
 
 /// Voices are spelled "Дубляж" on a film page and "(Дубляж)" in the updates. Qualifiers
 /// inside a name, like "(18+)", make it another voice.

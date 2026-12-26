@@ -31,6 +31,7 @@ class FilmCardTile extends StatelessWidget {
     required this.card,
     required this.width,
     this.onSelect,
+    this.onLongSelect,
     this.onFocus,
     this.autofocus = false,
     this.focusNode,
@@ -41,6 +42,7 @@ class FilmCardTile extends StatelessWidget {
   final FilmCard card;
   final double width;
   final VoidCallback? onSelect;
+  final VoidCallback? onLongSelect;
   final VoidCallback? onFocus;
   final bool autofocus;
   final FocusNode? focusNode;
@@ -100,6 +102,7 @@ class FilmCardTile extends StatelessWidget {
       autofocus: autofocus,
       focusNode: focusNode,
       onSelect: onSelect,
+      onLongSelect: onLongSelect,
       onFocus: onFocus,
       scrollOnFocus: scrollOnFocus,
       builder: (context, focused) => AnimatedScale(

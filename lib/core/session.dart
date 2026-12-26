@@ -9,6 +9,7 @@ import 'providers.dart';
 const String kCredentialsKey = 'CREDENTIALS_STORAGE';
 const String kSecondaryCredentialsKey = 'SECONDARY_CREDENTIALS_STORAGE';
 const String kNotificationsKey = 'NOTIFICATIONS_STORAGE';
+const String kHiddenUpdatesKey = 'hiddenUpdates';
 const String kUserDataCacheKey = 'USER_DATA_STORAGE_CACHE';
 
 /// What the account watched and neither the site (WatchLog) nor its other devices
@@ -31,6 +32,8 @@ class SessionNotifier extends Notifier<bool> {
       _forgetPending();
     }
     misc.save(kCredentialsKey, {'name': name, 'password': password});
+    // Fetched signed out (the local mode) or as another account: without this one's updates.
+    misc.remove(kUserDataCacheKey);
     state = ref.read(apiProvider).isSignedIn;
     // Also when already signed in (a re-login on another provider): the profile is
     // fetched again. Not an invalidate: the profile depends on this provider.
@@ -69,6 +72,7 @@ class SessionNotifier extends Notifier<bool> {
     final misc = ref.read(storageProvider).misc;
     misc.remove(kCredentialsKey);
     misc.remove(kNotificationsKey);
+    misc.remove(kHiddenUpdatesKey);
     misc.remove(kUserDataCacheKey);
     _forgetPending();
     state = false;

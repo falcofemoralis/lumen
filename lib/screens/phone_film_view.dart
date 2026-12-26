@@ -36,6 +36,7 @@ class FilmActions {
     required this.onWatch,
     required this.onContinue,
     required this.resuming,
+    required this.onReset,
     required this.onRate,
     required this.onTrailer,
     required this.onComments,
@@ -57,6 +58,9 @@ class FilmActions {
 
   /// What to continue is being fetched.
   final bool resuming;
+
+  /// Null when there is nothing to reset (or the setting is off).
+  final VoidCallback? onReset;
 
   /// Null when signed out: only an account can rate.
   final VoidCallback? onRate;
@@ -392,6 +396,14 @@ class _PhoneFilmViewState extends State<PhoneFilmView> {
               busy: _actions.resuming,
               onTap: onContinue,
             ),
+          if (_actions.onReset case final VoidCallback onReset)
+            _PlayButton(
+              label: t('Reset timecodes'),
+              icon: LucideIcons.rotateCcw,
+              outlined: true,
+              muted: true,
+              onTap: onReset,
+            ),
         ],
       ),
     );
@@ -711,6 +723,7 @@ class _PlayButton extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.outlined = false,
+    this.muted = false,
     this.busy = false,
   });
 
@@ -718,17 +731,27 @@ class _PlayButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
   final bool outlined;
+
+  /// Grey, for what is not about watching.
+  final bool muted;
   final bool busy;
 
   @override
   Widget build(BuildContext context) {
-    final Color color = outlined ? AppColors.secondary : AppColors.textOnContrast;
+    final Color color = muted
+        ? AppColors.text
+        : outlined
+        ? AppColors.secondary
+        : AppColors.textOnContrast;
     return Semantics(
       button: true,
       child: PressRipple(
         onTap: busy ? null : onTap,
         color: outlined ? AppColors.background : AppColors.secondary,
-        border: Border.all(color: AppColors.secondary, width: 2),
+        border: Border.all(
+          color: muted ? AppColors.textSecondary.withValues(alpha: 0.5) : AppColors.secondary,
+          width: 2,
+        ),
         borderRadius: const BorderRadius.all(Radius.circular(23)),
         child: SizedBox(
           height: 46,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/models.dart';
 import '../api/providers.dart';
+import '../api/rezka/rezka_api.dart';
 import 'config.dart';
 import 'local_library.dart';
 import 'network.dart';
@@ -59,13 +60,65 @@ class NotificationsNotifier extends Notifier<int> {
   bool get _isEnabled => _isLocal || ref.read(sessionProvider);
 
   /// The ones that matter in the current mode.
-  List<NotificationGroup> _relevant(UserData userData) => _isLocal
-      ? filterLocalUpdates(
-          userData.updates,
-          ref.read(localBookmarksProvider),
-          ref.read(localHistoryProvider),
-        )
-      : userData.notifications;
+  List<NotificationGroup> _relevant(UserData userData) => withoutHiddenUpdates(
+        _isLocal
+            ? filterLocalUpdates(
+                userData.updates,
+                ref.read(localBookmarksProvider),
+                ref.read(localHistoryProvider),
+              )
+            : userData.notifications,
+        _hidden,
+      );
+
+  /// The updates taken off the list, by their [updateKeyOf].
+  Set<String> get _hidden => switch (_misc.load(kHiddenUpdatesKey)) {
+        final List<Object?> keys => {...keys.whereType<String>()},
+        _ => const {},
+      };
+
+  set _hidden(Set<String> keys) =>
+      keys.isEmpty ? _misc.remove(kHiddenUpdatesKey) : _misc.save(kHiddenUpdatesKey, [...keys]);
+
+  /// Takes updates off the list. A later episode of the same series is listed again.
+  void hide(Iterable<NotificationItem> items) =>
+      _hidden = {..._hidden, for (final item in items) updateKeyOf(item)};
+
+  void unhide(Iterable<NotificationItem> items) =>
+      _hidden = {..._hidden}..removeAll([for (final item in items) updateKeyOf(item)]);
+
+  /// The film is done with: it stays in the history as watched, and nothing new is told of it.
+  /// Whether that was possible: the account can only do so for what is in its history.
+  Future<bool> markWatched(FilmCard film) async {
+    if (_isLocal) {
+      ref.read(localHistoryProvider.notifier).markWatched(film);
+      return true;
+    }
+    final RezkaApi api = ref.read(apiProvider);
+    final RecentItem? entry = await api.findRecent(film.link);
+    if (entry == null) return false;
+    // The site only knows how to switch it.
+    if (!entry.isWatched) {
+      await api.hideRecent(entry.id);
+      ref.read(recentRevisionProvider.notifier).bump();
+    }
+    return true;
+  }
+
+  /// Removes the film from the history; whether it was there.
+  Future<bool> removeFromHistory(FilmCard film) async {
+    if (_isLocal) {
+      if (!ref.read(localHistoryProvider).any((i) => i.id == film.id)) return false;
+      ref.read(localHistoryProvider.notifier).remove(film.id);
+      return true;
+    }
+    final RezkaApi api = ref.read(apiProvider);
+    final RecentItem? entry = await api.findRecent(film.link);
+    if (entry == null) return false;
+    await api.removeRecent(entry.id);
+    ref.read(recentRevisionProvider.notifier).bump();
+    return true;
+  }
 
   /// The badge only: a failure is not worth a message nobody asked for.
   Future<void> _refreshQuietly() async {
@@ -94,6 +147,14 @@ class NotificationsNotifier extends Notifier<int> {
       'data': userData.toJson(),
       'ttl': DateTime.now().add(_userDataTtl).millisecondsSinceEpoch,
     });
+    // Those the site does not list any more.
+    if (_hidden case final Set<String> hidden when hidden.isNotEmpty) {
+      final Set<String> listed = {
+        for (final item in _items(userData.notifications).followedBy(_items(userData.updates)))
+          updateKeyOf(item),
+      };
+      _hidden = hidden.intersection(listed);
+    }
     _updateBadge(_relevant(userData));
     return userData;
   }

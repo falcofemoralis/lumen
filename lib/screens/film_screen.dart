@@ -18,6 +18,7 @@ import '../core/session.dart';
 import '../downloads/download_models.dart';
 import '../downloads/downloads.dart';
 import '../player/player_storage.dart';
+import '../player/time_share.dart';
 import '../player/video_selector.dart';
 import '../theme.dart';
 import '../tv/tv_focus_region.dart';
@@ -212,7 +213,42 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
     if (film == null) return;
     final PlaySelection? selection =
         await showVideoSelector(context, ref, film: film, voice: _lastVoice);
-    if (selection != null && mounted) await _play(film, selection);
+    if (!mounted) return;
+    if (selection != null) return _play(film, selection);
+    // It may have fetched positions from other devices: there is something to continue then.
+    setState(() {});
+  }
+
+  /// Null when there is nothing to reset (or the setting is off).
+  VoidCallback? _onReset(Film film) =>
+      ref.watch(configProvider.select((c) => c.flag('isResetProgressBtnEnabled'))) &&
+              ref.read(playerStorageProvider).hasProgress(film.id)
+          ? _resetProgress
+          : null;
+
+  /// Every episode plays from its start again, for watching a series a second time.
+  Future<void> _resetProgress() async {
+    final Film? film = _film;
+    if (film == null) return;
+    final bool confirmed = await showTvConfirm(
+      context,
+      title: t('Reset timecodes?'),
+      message: film.hasSeasons
+          ? t('All episodes will start from the beginning. Saved positions cannot be restored.')
+          : t('It will start from the beginning. The saved position cannot be restored.'),
+      confirmLabel: t('Reset'),
+    );
+    if (!confirmed || !mounted) return;
+    final DateTime now = DateTime.now();
+    ref.read(playerStorageProvider).reset(film.id, now);
+    ref.read(timeShareProvider).reset(film.id, now);
+    setState(() {});
+    Messages.show(t('Timecodes are reset'));
+    if (!ref.read(isTvProvider)) return;
+    // The button that was pressed is gone.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _actionsKey.currentState?.requestEntry();
+    });
   }
 
   /// True while Continue Watching fetches its streams.
@@ -418,6 +454,7 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
         onWatch: _watch,
         onContinue: showContinue && canResume(ref, film) ? _continueWatching : null,
         resuming: _resuming,
+        onReset: _onReset(film),
         onRate: ref.watch(sessionProvider) ? _rate : null,
         onTrailer: _openTrailer,
         onComments: _openComments,
@@ -463,6 +500,7 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
                     film: film,
                     onContinue: showContinue && canResume(ref, film) ? _continueWatching : null,
                     onWatch: _watch,
+                    onReset: _onReset(film),
                     onComments: _openComments,
                     onTrailer: _openTrailer,
                     onBookmark: _openBookmarks,
@@ -663,6 +701,7 @@ class _Actions extends StatelessWidget {
     required this.film,
     required this.onContinue,
     required this.onWatch,
+    required this.onReset,
     required this.onComments,
     required this.onTrailer,
     required this.onBookmark,
@@ -677,6 +716,9 @@ class _Actions extends StatelessWidget {
   /// Null when there is nothing to continue (or the setting is off).
   final VoidCallback? onContinue;
   final VoidCallback onWatch;
+
+  /// Null when there is nothing to reset (or the setting is off).
+  final VoidCallback? onReset;
   final VoidCallback onComments;
   final VoidCallback onTrailer;
   final VoidCallback onBookmark;
@@ -734,6 +776,14 @@ class _Actions extends StatelessWidget {
                     autofocus: onContinue == null,
                     onPressed: onWatch,
                   ),
+                if (onReset != null)
+                  _ActionButton(
+                    // Or the button after it would inherit the focus when this one goes away.
+                    key: const ValueKey('reset'),
+                    icon: LucideIcons.rotateCcw,
+                    label: t('Reset timecodes'),
+                    onPressed: onReset!,
+                  ),
                 _ActionButton(
                   icon: LucideIcons.messageSquareText,
                   label: t('Comments'),
@@ -772,6 +822,7 @@ class _Actions extends StatelessWidget {
 
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
+    super.key,
     required this.icon,
     required this.label,
     required this.onPressed,

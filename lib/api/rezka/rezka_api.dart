@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 
 import '../../core/device.dart';
 import '../../core/i18n.dart';
+import '../../core/local_library.dart' show filmKeyOf;
 import '../../core/messages.dart';
 import '../../core/storage.dart';
 import '../../net/cookies.dart';
@@ -438,6 +439,15 @@ class RezkaApi {
       items: start >= items.length ? const [] : items.sublist(start, end > items.length ? items.length : end),
       totalPages: (items.length / _recentPerPage).ceil(),
     );
+  }
+
+  /// The account's history entry of the film at [link], null when there is none. Entries have
+  /// ids of their own, which nothing but the history page tells.
+  Future<RecentItem?> findRecent(String link) async {
+    final String html = await _get('/continue/');
+    final List<RecentItem> items = await _parse(() => parseRecentPage(html));
+    final String key = filmKeyOf(link);
+    return items.where((item) => filmKeyOf(item.link) == key).firstOrNull;
   }
 
   Future<void> removeRecent(String filmId) async {

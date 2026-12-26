@@ -12,3 +12,11 @@ List<T> inOrder<T>(List<T> items, List<String> order, String Function(T item) id
   }
   return result;
 }
+
+/// The tab to start on: [route], unless the user turned that one off. Then it is the first of
+/// [tabs] that is left, in the user's [order], and the account when none is.
+String startRoute(String route, List<String> tabs, List<String> order, List<String> hidden) =>
+    hidden.contains(route) && tabs.contains(route)
+        ? inOrder(tabs, order, (tab) => tab).where((tab) => !hidden.contains(tab)).firstOrNull ??
+            'Account'
+        : route;
