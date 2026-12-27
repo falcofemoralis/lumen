@@ -25,6 +25,7 @@ dependencies:
   webview_flutter_android: ^4.14.1
 
 dev_dependencies:
+  file: ^7.0.1
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

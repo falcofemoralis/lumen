@@ -26,7 +26,6 @@ class PosterImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double dpr = MediaQuery.devicePixelRatioOf(context);
-    Widget blank = ColoredBox(color: AppColors.thumbnail);
     final Widget image = url.startsWith('/')
         ? Image.file(
             File(url),
@@ -34,25 +33,26 @@ class PosterImage extends StatelessWidget {
             height: height,
             fit: BoxFit.cover,
             cacheWidth: (width * dpr).round(),
-            errorBuilder: (_, _, _) => blank,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
           )
         : CachedNetworkImage(
-      imageUrl: url,
-      width: width,
-      height: height,
-      fit: BoxFit.cover,
-      memCacheWidth: (width * dpr).round(),
-      fadeInDuration: const Duration(milliseconds: 120),
-      fadeOutDuration: Duration.zero,
-      placeholder: (_, _) => blank,
-      errorWidget: (_, _, _) => blank,
-    );
+            imageUrl: url,
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+            memCacheWidth: (width * dpr).round(),
+            fadeInDuration: const Duration(milliseconds: 120),
+            errorWidget: (_, _, _) => const SizedBox.shrink(),
+          );
+    // Stays under the image: as a placeholder it would be gone the moment the image starts to
+    // fade in, and the page's background would flash through.
+    final Widget filled = ColoredBox(color: AppColors.thumbnail, child: image);
     return SizedBox(
       width: width,
       height: height,
       child: circle
-          ? ClipOval(child: image)
-          : ClipRRect(borderRadius: borderRadius, child: image),
+          ? ClipOval(child: filled)
+          : ClipRRect(borderRadius: borderRadius, child: filled),
     );
   }
 }
