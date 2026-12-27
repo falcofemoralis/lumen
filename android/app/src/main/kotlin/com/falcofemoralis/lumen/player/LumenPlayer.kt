@@ -2,6 +2,7 @@ package com.falcofemoralis.lumen.player
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.graphics.Color
@@ -36,6 +37,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -68,7 +70,10 @@ class LumenPlayer(
   private val playerView: PlayerView
   private val autoFrameRate: AutoFrameRate
 
-  /** What headset buttons and the picture-in-picture window control. Phones only. */
+  /**
+   * What headset buttons, the notification shade, the lock screen and the picture-in-picture
+   * window control. Phones only.
+   */
   private val session: MediaSession?
   private val loudness = LoudnessEffect()
   private var loudnessStrength = LoudnessStrength.OFF
@@ -121,6 +126,10 @@ class LumenPlayer(
     val renderersFactory = DefaultRenderersFactory(activity)
       .setEnableDecoderFallback(true)
 
+    val hasSession = options["mediaSession"] == true
+    val backwardSeconds = (options["backwardSeconds"] as? Number)?.toInt() ?: 10
+    val forwardSeconds = (options["forwardSeconds"] as? Number)?.toInt() ?: 10
+
     player = ExoPlayer.Builder(activity, renderersFactory)
       .setLoadControl(loadControl)
       .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
@@ -134,9 +143,15 @@ class LumenPlayer(
       )
       // headphones pulled out: carrying on would play the film out of the speaker
       .setHandleAudioBecomingNoisy(true)
+      // of the buttons in the shade, the same as those of the app
+      .setSeekBackIncrementMs(backwardSeconds * 1000L)
+      .setSeekForwardIncrementMs(forwardSeconds * 1000L)
+      // started again from the shade, it goes on with the screen off
+      .setWakeMode(if (hasSession) C.WAKE_MODE_NETWORK else C.WAKE_MODE_NONE)
       .build()
 
-    session = if (options["mediaSession"] == true) MediaSession.Builder(activity, player).build() else null
+    session = if (hasSession) createSession(backwardSeconds, forwardSeconds) else null
+    session?.let { PlaybackService.show(activity, it) }
 
     playerView = PlayerView(activity).apply {
       useController = false
@@ -175,6 +190,50 @@ class LumenPlayer(
     handler.post(progressTick)
   }
 
+  private fun createSession(backwardSeconds: Int, forwardSeconds: Int): MediaSession {
+    val builder = MediaSession.Builder(activity, player)
+      .setMediaButtonPreferences(
+        listOf(
+          CommandButton.Builder(
+            when (backwardSeconds) {
+              5 -> CommandButton.ICON_SKIP_BACK_5
+              10 -> CommandButton.ICON_SKIP_BACK_10
+              15 -> CommandButton.ICON_SKIP_BACK_15
+              30 -> CommandButton.ICON_SKIP_BACK_30
+              else -> CommandButton.ICON_SKIP_BACK
+            }
+          )
+            .setPlayerCommand(Player.COMMAND_SEEK_BACK)
+            .setDisplayName("-$backwardSeconds")
+            // beside the button to the start, not in place of it
+            .setSlots(CommandButton.SLOT_OVERFLOW)
+            .build(),
+          CommandButton.Builder(
+            when (forwardSeconds) {
+              5 -> CommandButton.ICON_SKIP_FORWARD_5
+              10 -> CommandButton.ICON_SKIP_FORWARD_10
+              15 -> CommandButton.ICON_SKIP_FORWARD_15
+              30 -> CommandButton.ICON_SKIP_FORWARD_30
+              else -> CommandButton.ICON_SKIP_FORWARD
+            }
+          )
+            .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+            .setDisplayName("+$forwardSeconds")
+            .setSlots(CommandButton.SLOT_OVERFLOW)
+            .build()
+        )
+      )
+    // a tap on it goes back to the player
+    activity.packageManager.getLaunchIntentForPackage(activity.packageName)?.let {
+      builder.setSessionActivity(
+        PendingIntent.getActivity(
+          activity, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+      )
+    }
+    return builder.build()
+  }
+
   fun setSource(args: Map<*, *>) {
     val url = args["url"] as? String ?: return
     val startMs = (args["startMs"] as? Number)?.toLong() ?: 0L
@@ -197,7 +256,9 @@ class LumenPlayer(
 
     val metadata = MediaMetadata.Builder()
       .setTitle(args["title"] as? String)
-      .setSubtitle(args["subtitle"] as? String)
+      // the line under the title in the shade
+      .setArtist(args["subtitle"] as? String)
+      .setArtworkUri((args["artwork"] as? String)?.let(Uri::parse))
       .build()
 
     val item = MediaItem.Builder()
@@ -303,7 +364,10 @@ class LumenPlayer(
     handler.removeCallbacks(progressTick)
     autoFrameRate.release()
     loudness.release()
-    session?.release()
+    session?.let {
+      PlaybackService.hide(activity)
+      it.release()
+    }
     player.release()
     playerView.player = null
     contentFrame().removeView(playerView)

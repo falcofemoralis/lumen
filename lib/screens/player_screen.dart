@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -117,6 +118,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   bool _switching = false;
   String? _handledErrorQuality;
   bool _endHandled = false;
+  bool _wasPlaying = false;
   PlayerCapabilities _caps = const PlayerCapabilities();
 
   bool _showControls = false;
@@ -279,6 +281,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       autoFrameRate: _afrAvailable && config.flag('playerAutoFrameRate'),
       loudness: _loudnessStrength,
       mediaSession: !_isTV,
+      backwardSeconds: config.integer('playerBackwardRewindSeconds'),
+      forwardSeconds: config.integer('playerRewindSeconds'),
     );
     if (_speed != 1) await _player.setSpeed(_speed);
 
@@ -313,6 +317,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       return;
     }
 
+    final String? artwork = await _artwork;
+    if (!mounted) return;
+
     await _player.setSource(
       url: _source(url),
       start: start,
@@ -325,8 +332,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       subtitleLabel: _subtitle?.name,
       subtitleLanguage: _subtitle?.languageCode,
       title: _film.title,
-      subtitle: _film.hasSeasons ? episodeTitle(_voice) : _voice.title,
+      subtitle: [
+        if (_film.hasSeasons) episodeTitle(_voice),
+        if (_voice.title.isNotEmpty) _voice.title,
+      ].join(' · '),
+      artwork: artwork,
     );
+  }
+
+  /// The poster for the notification shade: from the app's own cache, the film's page has shown
+  /// it already.
+  late final Future<String?> _artwork = _findArtwork();
+
+  Future<String?> _findArtwork() async {
+    final String poster = _film.poster;
+    if (_isTV || poster.isEmpty) return null;
+    if (poster.startsWith('/')) return _source(poster);
+    try {
+      final FileInfo? cached = await DefaultCacheManager().getFileFromCache(poster);
+      if (cached != null) return Uri.file(cached.file.path).toString();
+    } catch (error) {
+      debugPrint('Artwork: $error');
+    }
+    return poster;
   }
 
   /// A path becomes a url: its name may have characters that mean something in one.
@@ -353,6 +381,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       if (_failed) setState(() => _failed = false);
     }
     if (status.state == PlaybackState.ended) _onPlaybackEnd();
+    // Also paused from the shade, by a headset or a call. While scrubbing the pause is ours.
+    if (_wasPlaying && !status.playWhenReady && _scrub.value == null) _saveTime();
+    _wasPlaying = status.playWhenReady;
     _restartHideTimer();
   }
 
@@ -397,7 +428,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   void _togglePlay() {
     if (_player.status.value.playWhenReady) {
       _player.pause();
-      _saveTime();
     } else {
       _player.play();
     }
@@ -565,7 +595,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       _player.play();
     } else if (key == LogicalKeyboardKey.mediaPause) {
       _player.pause();
-      _saveTime();
     } else if (key == LogicalKeyboardKey.mediaRewind) {
       _rewind(-1);
     } else if (key == LogicalKeyboardKey.mediaFastForward) {

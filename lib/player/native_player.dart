@@ -129,6 +129,8 @@ class NativePlayer {
     bool autoFrameRate = false,
     String loudness = 'off',
     bool mediaSession = false,
+    int backwardSeconds = 10,
+    int forwardSeconds = 10,
   }) =>
       _invoke('create', {
         'headers': headers,
@@ -140,10 +142,13 @@ class NativePlayer {
         'autoFrameRate': autoFrameRate,
         'loudness': loudness,
         'mediaSession': mediaSession,
+        'backwardSeconds': backwardSeconds,
+        'forwardSeconds': forwardSeconds,
       });
 
   /// Replaces what is playing and starts it at [start]. The subtitle to show is named by
-  /// its label (language as a fallback), null for none.
+  /// its label (language as a fallback), null for none. [title], [subtitle] and [artwork], a url,
+  /// are for the notification shade.
   Future<void> setSource({
     required String url,
     Duration start = Duration.zero,
@@ -152,6 +157,7 @@ class NativePlayer {
     String? subtitleLanguage,
     String? title,
     String? subtitle,
+    String? artwork,
   }) {
     progress.value = const PlayerProgress();
     videoSize.value = null;
@@ -163,6 +169,7 @@ class NativePlayer {
       'subtitleLanguage': subtitleLanguage,
       'title': title,
       'subtitle': subtitle,
+      'artwork': artwork,
     });
   }
 
