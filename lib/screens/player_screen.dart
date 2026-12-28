@@ -706,6 +706,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (_resumeAfterSeek) _player.play();
   }
 
+  /// The bar is dragged with a mouse: the frame being sought to takes the place of the
+  /// actions, as it does for the remote.
+  void _onBarDragStart() {
+    _thumbNode.requestFocus();
+    _openControls(seekOnly: true);
+  }
+
+  void _onBarReleased() {
+    _thumbNode.requestFocus();
+    _openControls();
+  }
+
   // ---------------------------------------------------------------- actions
 
   /// Comments beside the picture, which narrows to make room for them.
@@ -1058,7 +1070,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           child: AnimatedOpacity(
             opacity: _showControls ? 1 : 0,
             duration: _controlsAnimation,
-            child: _buildControls(),
+            // A click where they are hidden is to bring them up, not to press one of them.
+            child: IgnorePointer(ignoring: !_showControls, child: _buildControls()),
           ),
         ),
       ];
@@ -1182,6 +1195,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 scrub: _scrub,
                 focusNode: _thumbNode,
                 onKey: _onThumbKey,
+                onDragStart: _onBarDragStart,
+                onReleased: _onBarReleased,
               ),
               if (_hideActions) _buildPreview(),
             ],
@@ -1396,6 +1411,8 @@ class _ProgressBar extends StatelessWidget {
     required this.scrub,
     required this.focusNode,
     required this.onKey,
+    required this.onDragStart,
+    required this.onReleased,
   });
 
   final NativePlayer player;
@@ -1403,32 +1420,62 @@ class _ProgressBar extends StatelessWidget {
   final FocusNode focusNode;
   final FocusOnKeyEventCallback onKey;
 
+  /// A mouse, or a finger, took the thumb; and let it go (also after a mere click).
+  final VoidCallback onDragStart;
+  final VoidCallback onReleased;
+
+  void _moveTo(BuildContext context, double x) {
+    final PlayerProgress progress = player.progress.value;
+    if (!progress.hasDuration) return;
+    scrub.value = (progress.duration * (x / context.size!.width).clamp(0.0, 1.0)).round();
+  }
+
+  void _release() {
+    final int? target = scrub.value;
+    if (target != null) player.seekTo(Duration(milliseconds: target));
+    scrub.value = null;
+    onReleased();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Focus(
       focusNode: focusNode,
       autofocus: true,
       onKeyEvent: onKey,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: SizedBox(
-          height: 14,
-          child: ListenableBuilder(
-            listenable: Listenable.merge([player.progress, scrub, focusNode]),
-            builder: (context, _) {
-              final PlayerProgress progress = player.progress.value;
-              final int? scrubbing = scrub.value;
-              final double fraction = scrubbing != null && progress.hasDuration
-                  ? (scrubbing / progress.duration).clamp(0.0, 1.0)
-                  : progress.fraction;
-              return CustomPaint(
-                painter: _BarPainter(
-                  fraction: fraction,
-                  buffered: scrubbing != null ? 0 : progress.bufferedFraction,
-                  focused: focusNode.hasFocus,
-                ),
-              );
-            },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) {
+          _moveTo(context, details.localPosition.dx);
+          _release();
+        },
+        onHorizontalDragStart: (details) {
+          onDragStart();
+          _moveTo(context, details.localPosition.dx);
+        },
+        onHorizontalDragUpdate: (details) => _moveTo(context, details.localPosition.dx),
+        onHorizontalDragEnd: (_) => _release(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: SizedBox(
+            height: 14,
+            child: ListenableBuilder(
+              listenable: Listenable.merge([player.progress, scrub, focusNode]),
+              builder: (context, _) {
+                final PlayerProgress progress = player.progress.value;
+                final int? scrubbing = scrub.value;
+                final double fraction = scrubbing != null && progress.hasDuration
+                    ? (scrubbing / progress.duration).clamp(0.0, 1.0)
+                    : progress.fraction;
+                return CustomPaint(
+                  painter: _BarPainter(
+                    fraction: fraction,
+                    buffered: scrubbing != null ? 0 : progress.bufferedFraction,
+                    focused: focusNode.hasFocus,
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
