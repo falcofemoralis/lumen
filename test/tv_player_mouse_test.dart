@@ -1,0 +1,152 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lumen/api/models.dart';
+import 'package:lumen/api/providers.dart';
+import 'package:lumen/api/rezka/rezka_api.dart';
+import 'package:lumen/core/providers.dart';
+import 'package:lumen/core/config.dart';
+import 'package:lumen/screens/player_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fakes.dart';
+
+class _Api implements RezkaApi {
+  @override
+  Map<String, String> headers({bool includeCookies = false}) => const {};
+
+  @override
+  bool get isSignedIn => false;
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A mouse in the player of a TV, on a screen of 960x540. The bar is 48 from both sides.
+void main() {
+  const String events = 'lumen/player/events';
+  const double left = 48;
+  const double width = 960 - 2 * left;
+  const int duration = 1000000;
+
+  late List<(String, Object?)> calls;
+  late MockStreamHandlerEventSink sink;
+
+  Iterable<Object?> seeks() => calls.where((c) => c.$1 == 'seekTo').map((c) => c.$2);
+
+  Finder button(IconData icon) => find.byIcon(icon);
+
+  /// Whether the controls are on screen, all of them.
+  bool shown(WidgetTester tester) => tester
+      .widgetList<AnimatedOpacity>(
+        find.ancestor(of: find.byType(Row).last, matching: find.byType(AnimatedOpacity)),
+      )
+      .every((w) => w.opacity == 1);
+
+  Future<Offset> pump(WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(960, 540);
+    addTearDown(tester.view.reset);
+    calls = [];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(const MethodChannel('lumen/player'), (call) async {
+      calls.add((call.method, (call.arguments as Map?)?.values.first));
+      return null;
+    });
+    messenger.setMockStreamHandler(
+      const EventChannel(events),
+      MockStreamHandler.inline(onListen: (_, s) {
+        sink = s;
+      }),
+    );
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        storageProvider.overrideWithValue(MemoryStorage()),
+        deviceProvider.overrideWithValue(testDevice),
+        isTvProvider.overrideWithValue(true),
+        apiProvider.overrideWithValue(_Api()),
+      ],
+      child: MaterialApp(
+        home: PlayerScreen(
+          film: testFilm('1'),
+          video: const FilmVideo(streams: [FilmStream(url: '/film.mp4', quality: '720p')]),
+          voice: testVoice('56', '1', '2'),
+          isOffline: true,
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 100));
+    sink
+      ..success({'type': 'state', 'state': 'ready', 'isPlaying': true, 'playWhenReady': true})
+      ..success({'type': 'progress', 'position': 60000, 'buffered': 90000, 'duration': duration});
+    await tester.pump(const Duration(milliseconds: 100));
+    calls.clear();
+
+    // The bar is right above the lower row of buttons.
+    final Rect buttons = tester.getRect(button(LucideIcons.settings2));
+    return Offset(left, buttons.top - 28);
+  }
+
+  Future<void> settle(WidgetTester tester) => tester.pump(const Duration(milliseconds: 600));
+
+  Future<void> open(WidgetTester tester) async {
+    await tester.tapAt(const Offset(480, 60), kind: PointerDeviceKind.mouse);
+    await settle(tester);
+    expect(shown(tester), isTrue);
+  }
+
+  testWidgets('a click on the bar goes there', (tester) async {
+    final Offset bar = await pump(tester);
+    await open(tester);
+    await tester.tapAt(bar + const Offset(width * 0.5, 0), kind: PointerDeviceKind.mouse);
+    await settle(tester);
+    expect(seeks(), [duration ~/ 2]);
+    expect(shown(tester), isTrue);
+  });
+
+  testWidgets('a drag shows the time on its way and seeks once, when let go', (tester) async {
+    final Offset bar = await pump(tester);
+    await open(tester);
+    final TestGesture mouse = await tester.startGesture(
+      bar + const Offset(width * 0.1, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await mouse.moveTo(bar + const Offset(width * 0.3, 0));
+    await mouse.moveTo(bar + const Offset(width * 0.75, 0));
+    await settle(tester);
+    expect(seeks(), isEmpty);
+    expect(find.textContaining('12:30 / '), findsOneWidget);
+    expect(calls.map((c) => c.$1), isNot(contains('pause')));
+
+    // Held still for longer than the controls stay by themselves.
+    await tester.pump(const Duration(seconds: 20));
+    expect(find.textContaining('12:30 / '), findsOneWidget);
+
+    await mouse.moveTo(bar + const Offset(width * 0.25, 0));
+    await mouse.up();
+    await settle(tester);
+    expect(seeks(), [duration ~/ 4]);
+    expect(shown(tester), isTrue);
+  });
+
+  testWidgets('hidden controls are not pressed: a click brings them up', (tester) async {
+    final Offset bar = await pump(tester);
+    await tester.tapAt(bar + const Offset(width * 0.5, 0), kind: PointerDeviceKind.mouse);
+    await settle(tester);
+    expect(seeks(), isEmpty);
+    expect(shown(tester), isTrue);
+  });
+
+  testWidgets('the remote still winds after the mouse', (tester) async {
+    final Offset bar = await pump(tester);
+    await open(tester);
+    await tester.tapAt(bar + const Offset(width * 0.5, 0), kind: PointerDeviceKind.mouse);
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await settle(tester);
+    expect(seeks(), [duration ~/ 2, duration ~/ 2 + 10000]);
+  });
+}
