@@ -24,7 +24,7 @@ class _Api implements RezkaApi {
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// A mouse in the player of a TV, on a screen of 960x540. The bar is 48 from both sides.
+/// A mouse and the media keys of a remote in the player of a TV, on a screen of 960x540. The bar is 48 from both sides.
 void main() {
   const String events = 'lumen/player/events';
   const double left = 48;
@@ -148,5 +148,41 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await settle(tester);
     expect(seeks(), [duration ~/ 2, duration ~/ 2 + 10000]);
+  });
+
+  for (final (LogicalKeyboardKey key, int step) in [
+    (LogicalKeyboardKey.mediaTrackPrevious, -10000),
+    (LogicalKeyboardKey.mediaRewind, -10000),
+    (LogicalKeyboardKey.mediaTrackNext, 10000),
+    (LogicalKeyboardKey.mediaFastForward, 10000),
+  ]) {
+    testWidgets('${key.debugName} of a remote winds', (tester) async {
+      await pump(tester);
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+      expect(seeks(), [60000 + step]);
+
+      // From a button too, and it goes on for as long as the key is held.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await settle(tester);
+      calls.clear();
+      await tester.sendKeyDownEvent(key);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 1));
+      expect(seeks(), isEmpty);
+      await tester.sendKeyUpEvent(key);
+      await settle(tester);
+      expect(seeks(), hasLength(1));
+      final int moved = (seeks().single! as int) - (60000 + step);
+      expect(moved.sign, step.sign);
+      expect(moved.abs(), greaterThan(10000));
+    });
+  }
+
+  testWidgets('the delete key of a remote goes to the beginning', (tester) async {
+    await pump(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await settle(tester);
+    expect(seeks(), [0]);
   });
 }

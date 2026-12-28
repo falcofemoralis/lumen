@@ -579,9 +579,37 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       key == LogicalKeyboardKey.numpadEnter ||
       key == LogicalKeyboardKey.gameButtonA;
 
+  /// The keys of a remote that wind just as its left and right do, wherever the focus is:
+  /// the ones for tracks too, as they did in the RN app.
+  static int? _seekDirection(LogicalKeyboardKey key) => switch (key) {
+        LogicalKeyboardKey.mediaTrackPrevious || LogicalKeyboardKey.mediaRewind => -1,
+        LogicalKeyboardKey.mediaTrackNext || LogicalKeyboardKey.mediaFastForward => 1,
+        _ => null,
+      };
+
+  /// A press winds by the step of the settings, a held key goes on until it is let go.
+  void _onSeekKey(KeyEvent event, int direction) {
+    if (event is KeyDownEvent) {
+      _openControls(seekOnly: true);
+      _seekKeyDown(direction);
+    } else if (event is KeyUpEvent) {
+      _seekKeyUp(direction);
+      _restartHideTimer();
+    }
+  }
+
   /// Keys bubbling up from anything in the player: media keys, and keeping the controls
   /// up while the user is doing something.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (_isTV) {
+      final int? direction = _seekDirection(event.logicalKey);
+      if (direction != null) {
+        if (event is KeyDownEvent) _thumbNode.requestFocus();
+        _onSeekKey(event, direction);
+        return KeyEventResult.handled;
+      }
+    }
+
     if (event is KeyUpEvent) {
       _restartHideTimer();
       return KeyEventResult.ignored;
@@ -603,6 +631,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       _newEpisode(1);
     } else if (key == LogicalKeyboardKey.mediaTrackPrevious) {
       _newEpisode(-1);
+    } else if (_isTV && key == LogicalKeyboardKey.backspace) {
+      _backwardToStart();
     } else {
       return KeyEventResult.ignored;
     }
@@ -617,14 +647,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final bool right = key == LogicalKeyboardKey.arrowRight;
 
     if (left || right) {
-      final int direction = left ? -1 : 1;
-      if (event is KeyDownEvent) {
-        _openControls(seekOnly: true);
-        _seekKeyDown(direction);
-      } else if (event is KeyUpEvent) {
-        _seekKeyUp(direction);
-        _restartHideTimer();
-      }
+      _onSeekKey(event, left ? -1 : 1);
       return KeyEventResult.handled;
     }
 

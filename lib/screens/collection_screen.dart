@@ -10,6 +10,7 @@ import '../core/i18n.dart';
 import '../core/messages.dart';
 import '../core/network.dart';
 import '../theme.dart';
+import '../tv/tv_back_to_top.dart';
 import '../tv/tv_focusable.dart';
 import '../widgets/film_card_tile.dart' show kFocusAnimation;
 import '../widgets/poster_image.dart';
@@ -98,44 +99,47 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
               mainAxisExtent: height,
             );
             final bool skeleton = _items.isEmpty && _error == null;
-            return CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(padding, padding + top, padding, 0),
-                  sliver: skeleton
-                      ? SliverSkeleton(
-                          sliver: SliverGrid.builder(
+            return TvBackToTop(
+              enabled: isTV,
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(padding, padding + top, padding, 0),
+                    sliver: skeleton
+                        ? SliverSkeleton(
+                            sliver: SliverGrid.builder(
+                              gridDelegate: grid,
+                              itemCount: columns * 3,
+                              itemBuilder: (context, index) => SkeletonBox(radius: 12),
+                            ),
+                          )
+                        : SliverGrid.builder(
                             gridDelegate: grid,
-                            itemCount: columns * 3,
-                            itemBuilder: (context, index) => SkeletonBox(radius: 12),
-                          ),
-                        )
-                      : SliverGrid.builder(
-                          gridDelegate: grid,
-                          itemCount: _items.length,
-                          itemBuilder: (context, index) {
-                            // Nothing gets focus on a phone: tiles near the end being built
-                            // is what asks for more.
-                            if (!isTV && _error == null && index >= _items.length - columns * 2) {
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (mounted && _error == null) _loadMore();
-                              });
-                            }
-                            return _CollectionTile(
-                            collection: _items[index],
-                            width: width,
-                            height: height,
-                            autofocus: index == 0,
-                            onFocus: () {
-                              if (index >= _items.length - columns * 2) _loadMore();
+                            itemCount: _items.length,
+                            itemBuilder: (context, index) {
+                              // Nothing gets focus on a phone: tiles near the end being built
+                              // is what asks for more.
+                              if (!isTV && _error == null && index >= _items.length - columns * 2) {
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  if (mounted && _error == null) _loadMore();
+                                });
+                              }
+                              return _CollectionTile(
+                              collection: _items[index],
+                              width: width,
+                              height: height,
+                              autofocus: index == 0,
+                              onFocus: () {
+                                if (index >= _items.length - columns * 2) _loadMore();
+                              },
+                              onSelect: () => _open(_items[index]),
+                            );
                             },
-                            onSelect: () => _open(_items[index]),
-                          );
-                          },
-                        ),
-                ),
-                SliverToBoxAdapter(child: _buildFooter(isTV ? 160 : 24)),
-              ],
+                          ),
+                  ),
+                  SliverToBoxAdapter(child: _buildFooter(isTV ? 160 : 24)),
+                ],
+              ),
             );
           },
         ),

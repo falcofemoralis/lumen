@@ -15,6 +15,7 @@ import '../core/messages.dart';
 import '../core/network.dart';
 import '../core/session.dart';
 import '../theme.dart';
+import '../tv/tv_back_to_top.dart';
 import '../tv/tv_focusable.dart';
 import '../widgets/film_card_tile.dart' show kPosterAspect;
 import '../widgets/login_form.dart';
@@ -301,43 +302,45 @@ class _RecentListState extends ConsumerState<_RecentList> {
           );
         }
 
-        return CustomScrollView(
-          controller: _scroll,
-          scrollCacheExtent: ScrollCacheExtent.pixels(rowHeight * 2),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(padH, padV, padH, 0),
-              sliver: SliverGrid.builder(
-                gridDelegate: grid,
-                itemCount: _items.length,
-                itemBuilder: (context, index) {
-                  final RecentItem item = _items[index];
-                  return _RecentRow(
-                    key: ValueKey(item.id),
-                    item: item,
-                    actionNode: _nodeFor(item),
-                    autofocus: index == 0 && FocusManager.instance.primaryFocus is FocusScopeNode?,
-                    zoom: zoom,
-                    compactActions: twoColumns,
-                    onSelect: () => _open(item),
-                    onFocus: () {
-                      if (index >= _items.length - columns * 3) _loadMore();
-                    },
-                    onRemove: () => _remove(item),
-                    onToggleWatched: () => _toggleWatched(item),
-                    onActions: () => _openActions(item),
-                  );
-                },
+        return TvBackToTop(
+          child: CustomScrollView(
+            controller: _scroll,
+            scrollCacheExtent: ScrollCacheExtent.pixels(rowHeight * 2),
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(padH, padV, padH, 0),
+                sliver: SliverGrid.builder(
+                  gridDelegate: grid,
+                  itemCount: _items.length,
+                  itemBuilder: (context, index) {
+                    final RecentItem item = _items[index];
+                    return _RecentRow(
+                      key: ValueKey(item.id),
+                      item: item,
+                      actionNode: _nodeFor(item),
+                      autofocus: index == 0 && FocusManager.instance.primaryFocus is FocusScopeNode?,
+                      zoom: zoom,
+                      compactActions: twoColumns,
+                      onSelect: () => _open(item),
+                      onFocus: () {
+                        if (index >= _items.length - columns * 3) _loadMore();
+                      },
+                      onRemove: () => _remove(item),
+                      onToggleWatched: () => _toggleWatched(item),
+                      onActions: () => _openActions(item),
+                    );
+                  },
+                ),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                // Room below the last row for its zoom and for centring it.
-                padding: EdgeInsets.only(top: 24, bottom: math.max(padV, rowHeight * bleed + 24)),
-                child: Center(child: _buildFooter()),
+              SliverToBoxAdapter(
+                child: Padding(
+                  // Room below the last row for its zoom and for centring it.
+                  padding: EdgeInsets.only(top: 24, bottom: math.max(padV, rowHeight * bleed + 24)),
+                  child: Center(child: _buildFooter()),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
