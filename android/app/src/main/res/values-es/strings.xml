@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_search_hint">Buscar películas y series</string>
+    <string name="tv_search_description">Películas y series de la aplicación</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_search_hint">Поиск фильмов и сериалов</string>
+    <string name="tv_search_description">Фильмы и сериалы из приложения</string>
+</resources>

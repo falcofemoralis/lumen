@@ -1,8 +1,7 @@
 // Zipaligns and signs every APK produced by `npm run build`.
 //
-// With ABI splits enabled (plugins/withAbiSplits.js) Gradle emits
-// app-<abi>-release.apk for each architecture plus app-universal-release.apk,
-// so signing a single hardcoded app-release.apk is no longer enough.
+// Flutter makes app-<abi>-release.apk for each architecture and app-release.apk, the
+// universal one for all of them.
 //
 // The keystore password is resolved in this order:
 //   1. LUMEN_KEYSTORE_PASSWORD          (real env var, or .env.local / .env)
@@ -11,7 +10,7 @@
 // so it is asked for at most once per run. Both env files are gitignored.
 // Optional overrides: LUMEN_KEYSTORE, LUMEN_KEY_ALIAS.
 //
-// Signed APKs land in dist/ as lumen-<abi>.apk.
+// Signed APKs land in dist/ as lumen-<abi>.apk and lumen-universal.apk.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
@@ -19,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const APK_DIR = path.join(ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'release');
+const APK_DIR = path.join(ROOT, 'build', 'app', 'outputs', 'flutter-apk');
 const OUT_DIR = path.join(ROOT, 'dist');
 const ENV_FILES = ['.env.local', '.env'];
 
@@ -171,11 +170,15 @@ const main = async () => {
   const apks = readdirSync(APK_DIR)
     .map((file) => ({ file, match: /^app-(.+-)?release\.apk$/.exec(file) }))
     .filter(({ match }) => match !== null)
-    .map(({ file, match }) => ({
-      input: path.join(APK_DIR, file),
-      // app-arm64-v8a-release.apk -> lumen-arm64-v8a.apk, app-release.apk -> lumen.apk
-      output: path.join(OUT_DIR, `lumen${match[1] ? `-${match[1].slice(0, -1)}` : ''}.apk`),
-    }));
+    .map(({ file, match }) => {
+      // app-arm64-v8a-release.apk -> lumen-arm64-v8a.apk, app-release.apk -> lumen-universal.apk
+      const abi = match[1]?.slice(0, -1) ?? 'universal';
+
+      return {
+        input: path.join(APK_DIR, file),
+        output: path.join(OUT_DIR, `lumen-${abi}.apk`),
+      };
+    });
 
   if (apks.length === 0) {
     throw new Error(`No release APKs found in ${APK_DIR}.`);
@@ -190,7 +193,9 @@ const main = async () => {
   for (const { input, output } of apks) {
     console.log(`\n> ${path.basename(input)} -> ${path.relative(ROOT, output)}`);
 
-    const aligned = run(ZIPALIGN, ['-f', '4', input, output]);
+    // Flutter's libraries are not compressed: Android loads them straight from the APK, which
+    // takes whole pages (16 KB on newer devices).
+    const aligned = run(ZIPALIGN, ['-P', '16', '-f', '4', input, output]);
 
     if (aligned.status !== 0) {
       throw new Error(`zipalign failed for ${path.basename(input)}.`);
