@@ -22,39 +22,39 @@ Lumen is a free, open source Android client for the Rezka site, with separate in
 ### TV
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/6089da28-8cd7-4f14-97e4-ddc8ff279320" alt="Home screen on TV" width="49%" />
-  <img src="https://github.com/user-attachments/assets/10dd3f1a-2f18-4f78-b57a-0b42eea57b23" alt="Film page on TV" width="49%" />
-  <img src="https://github.com/user-attachments/assets/5e0928c1-7ea9-48ce-ac12-3ee584eb5218" alt="Player on TV" width="49%" />
-  <img src="https://github.com/user-attachments/assets/200036d9-6ee6-4eb8-a275-7d02bb5b80c0" alt="Search on TV" width="49%" />
+  <img src="https://github.com/user-attachments/assets/145a7cdc-f250-47a4-adec-87db96b6ddab" alt="Home screen on TV" width="49%" />
+  <img src="https://github.com/user-attachments/assets/f7e5603a-7fb4-48a5-a089-c5887035758d" alt="Film page on TV" width="49%" />
+  <img src="https://github.com/user-attachments/assets/e8c0cf2b-d04a-45a9-91a7-ff3e575530e0" alt="Player on TV" width="49%" />
+  <img src="https://github.com/user-attachments/assets/f7117afb-4946-44b3-b7c6-9a7b022ebf5a" alt="Search on TV" width="49%" />
 </p>
 
 ### Phone
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/082d5657-3244-460c-9642-dd0b2cb2a226" alt="Home screen on a phone" width="24%" />
-  <img src="https://github.com/user-attachments/assets/1a9b52ca-754c-42b6-91f4-d0dafde4ee3a" alt="Film page on a phone" width="24%" />
-  <img src="https://github.com/user-attachments/assets/02a4ba06-37f7-4a97-ac56-4b154c6cd85c" alt="Choosing an episode on a phone" width="24%" />
-  <img src="https://github.com/user-attachments/assets/d622d6e4-686c-47f0-8d9a-03c1ba73cb2a" alt="Watch history on a phone" width="24%" />
+  <img src="https://github.com/user-attachments/assets/75c92984-4d83-4bcb-bf09-f398937be6e7" alt="Home screen on a phone" width="24%" />
+  <img src="https://github.com/user-attachments/assets/237568e7-6e6f-4a95-9856-493c5d32dbd5" alt="Film page on a phone" width="24%" />
+  <img src="https://github.com/user-attachments/assets/bdfc0d87-5d3f-494e-be7c-970a67f10354" alt="Choosing an episode on a phone" width="24%" />
+  <img src="https://github.com/user-attachments/assets/fc477276-38bc-4cd1-80bb-76f71631b08c" alt="Watch history on a phone" width="24%" />
 </p>
 
 <details>
 <summary>More screenshots</summary>
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/8865a503-a599-4ab0-af34-013d99d4e00d" alt="Cast on TV" width="49%" />
-  <img src="https://github.com/user-attachments/assets/d5022c20-3997-4f59-8040-03c7e031e47b" alt="Comments on TV" width="49%" />
-  <img src="https://github.com/user-attachments/assets/8e4de4c5-3802-463a-99d6-55b257e7c77f" alt="Choosing an episode on TV" width="49%" />
-  <img src="https://github.com/user-attachments/assets/2ba0f076-0a58-43cd-b97e-428ff0312677" alt="Watch history on TV" width="49%" />
+  <img src="https://github.com/user-attachments/assets/c7774bf1-05a7-44fb-be27-d67acfdfe1b1" alt="Cast on TV" width="49%" />
+  <img src="https://github.com/user-attachments/assets/db6aca97-5653-4bf0-8568-e13910179fd5" alt="Comments on TV" width="49%" />
+  <img src="https://github.com/user-attachments/assets/1847af7d-0431-4ea2-a0bc-b6d13afc701b" alt="Choosing an episode on TV" width="49%" />
+  <img src="https://github.com/user-attachments/assets/c054123f-5d57-48bd-89ae-73dc43020920" alt="Watch history on TV" width="49%" />
 </p>
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/c2a23cb6-7743-497c-8f6f-22aa8357b00c" alt="Cast and episode schedule on a phone" width="24%" />
-  <img src="https://github.com/user-attachments/assets/2bc4e871-c674-4feb-a426-a664dfda13a7" alt="Comments on a phone" width="24%" />
-  <img src="https://github.com/user-attachments/assets/74c3462e-fdd4-49a2-a9b4-3655e6b3e239" alt="Search on a phone" width="24%" />
+  <img src="https://github.com/user-attachments/assets/cf9514b8-0564-4589-99fc-24d30244d97a" alt="Cast and episode schedule on a phone" width="24%" />
+  <img src="ttps://github.com/user-attachments/assets/b8030c66-6d65-43c3-a288-94018d22b675" alt="Comments on a phone" width="24%" />
+  <img src="https://github.com/user-attachments/assets/2e37d58d-4344-4459-b981-ed913c5bfb09" alt="Search on a phone" width="24%" />
 </p>
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/b4670fe4-a0dd-4c42-8346-a99887b04ca0" alt="Player on a phone" width="60%" />
+  <img src="https://github.com/user-attachments/assets/3a9fe80b-3835-4387-b4d2-1d453e47a476" alt="Player on a phone" width="60%" />
 </p>
 
 </details>
