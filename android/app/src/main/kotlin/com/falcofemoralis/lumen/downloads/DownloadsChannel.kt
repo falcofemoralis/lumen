@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.annotation.RequiresApi
+import com.falcofemoralis.lumen.SystemStubs
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -27,7 +28,7 @@ class DownloadsChannel private constructor(private val activity: Activity) :
 
   companion object {
     private const val PERMISSION_REQUEST = 4128
-    private const val ACCESS_REQUEST = 4132
+    private const val ACCESS_REQUEST = 4134
 
     fun register(messenger: BinaryMessenger, activity: Activity): DownloadsChannel {
       val channel = DownloadsChannel(activity)
@@ -43,6 +44,7 @@ class DownloadsChannel private constructor(private val activity: Activity) :
   private var listener: ((List<Map<String, Any?>>) -> Unit)? = null
   private var permission: Pair<String, MethodChannel.Result>? = null
   private var access: MethodChannel.Result? = null
+  private var accessToAny = false
 
   override fun onListen(arguments: Any?, sink: EventChannel.EventSink) {
     val own: (List<Map<String, Any?>>) -> Unit = { sink.success(it) }
@@ -68,7 +70,7 @@ class DownloadsChannel private constructor(private val activity: Activity) :
     when (call.method) {
       "directories" -> result.success(directories())
       "prepare" -> prepare(call.argument<String>("path")!!, result)
-      "access" -> access(call.argument<Boolean>("ask") == true, result)
+      "access" -> access(call.argument<Boolean>("ask") == true, call.argument<Boolean>("anyFile") == true, result)
       "setMaxParallel" -> {
         engine.setMaxParallel(call.argument<Int>("value")!!)
         result.success(null)
@@ -160,7 +162,7 @@ class DownloadsChannel private constructor(private val activity: Activity) :
   fun onActivityResult(requestCode: Int): Boolean = requestCode == ACCESS_REQUEST && answerAccess()
 
   private fun answerAccess(): Boolean {
-    access?.success(canReadAll)
+    access?.success(canRead(accessToAny))
     access = null
     return true
   }
@@ -174,22 +176,35 @@ class DownloadsChannel private constructor(private val activity: Activity) :
       else -> Manifest.permission.WRITE_EXTERNAL_STORAGE
     }
 
-  private val canReadAll: Boolean
-    get() = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) ||
-      activity.checkSelfPermission(readPermission) == PackageManager.PERMISSION_GRANTED
+  /** [anyFile]: not only videos, which since Android 11 only the access to all files gives. */
+  private fun canRead(anyFile: Boolean): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      if (Environment.isExternalStorageManager()) return true
+      if (anyFile) return false
+    }
+    return activity.checkSelfPermission(readPermission) == PackageManager.PERMISSION_GRANTED
+  }
 
   /**
    * Answers whether files of other apps can be read, which those from before a reinstall of
    * this one are too. Since Android 11 that takes a visit to the settings.
    */
-  private fun access(ask: Boolean, result: MethodChannel.Result) {
-    if (canReadAll || !ask) {
-      result.success(canReadAll)
+  private fun access(ask: Boolean, anyFile: Boolean, result: MethodChannel.Result) {
+    if (canRead(anyFile) || !ask) {
+      result.success(canRead(anyFile))
       return
     }
     access?.success(false)
     access = result
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && openAllFilesSettings()) return
+    accessToAny = anyFile
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      if (openAllFilesSettings()) return
+      // The permission there is to ask for would not do.
+      if (anyFile) {
+        answerAccess()
+        return
+      }
+    }
     activity.requestPermissions(arrayOf(readPermission), ACCESS_REQUEST)
   }
 
@@ -212,7 +227,7 @@ class DownloadsChannel private constructor(private val activity: Activity) :
   /** Android TV has stubs that only say nothing can open it. */
   private fun hasRealActivity(intent: Intent): Boolean {
     val handler = activity.packageManager.resolveActivity(intent, 0)?.activityInfo?.packageName
-    return handler != null && handler != "com.android.tv.frameworkpackagestubs"
+    return handler != null && !SystemStubs.isStub(handler)
   }
 
   private fun probe(path: String, result: MethodChannel.Result) = background(result) {

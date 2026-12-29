@@ -468,6 +468,7 @@
   "This can take a few seconds": "Это может занять несколько секунд",
   "Complete the check to continue, or press Back to cancel": "Пройдите проверку, чтобы продолжить, или нажмите «Назад» для отмены",
   "No backups found. Put the file into this folder: {{folder}}": "Резервных копий не найдено. Поместите файл в эту папку: {{folder}}",
+  "No backups found. Android hides files that were saved before the app was reinstalled or copied by another app. To find them, allow Lumen access to all files on the next screen.": "Резервных копий не найдено. Android скрывает файлы, сохранённые до переустановки приложения или скопированные другой программой. Чтобы их найти, разрешите Lumen доступ ко всем файлам на следующем экране.",
   "Choose a backup": "Выберите резервную копию",
   "Allow installing apps from Lumen, then press Update again": "Разрешите установку приложений из Lumen и нажмите «Обновить» ещё раз",
   "Failed to download the update": "Не удалось скачать обновление",

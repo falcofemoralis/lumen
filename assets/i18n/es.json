@@ -468,6 +468,7 @@
   "This can take a few seconds": "Puede tardar unos segundos",
   "Complete the check to continue, or press Back to cancel": "Completa la verificación para continuar o pulsa Atrás para cancelar",
   "No backups found. Put the file into this folder: {{folder}}": "No se han encontrado copias de seguridad. Coloca el archivo en esta carpeta: {{folder}}",
+  "No backups found. Android hides files that were saved before the app was reinstalled or copied by another app. To find them, allow Lumen access to all files on the next screen.": "No se encontraron copias de seguridad. Android oculta los archivos guardados antes de reinstalar la aplicación o copiados por otra. Para encontrarlos, permite a Lumen el acceso a todos los archivos en la siguiente pantalla.",
   "Choose a backup": "Elige una copia de seguridad",
   "Allow installing apps from Lumen, then press Update again": "Permite que Lumen instale aplicaciones y pulsa Actualizar otra vez",
   "Failed to download the update": "No se ha podido descargar la actualización",

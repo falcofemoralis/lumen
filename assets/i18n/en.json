@@ -468,6 +468,7 @@
   "This can take a few seconds": "This can take a few seconds",
   "Complete the check to continue, or press Back to cancel": "Complete the check to continue, or press Back to cancel",
   "No backups found. Put the file into this folder: {{folder}}": "No backups found. Put the file into this folder: {{folder}}",
+  "No backups found. Android hides files that were saved before the app was reinstalled or copied by another app. To find them, allow Lumen access to all files on the next screen.": "No backups found. Android hides files that were saved before the app was reinstalled or copied by another app. To find them, allow Lumen access to all files on the next screen.",
   "Choose a backup": "Choose a backup",
   "Allow installing apps from Lumen, then press Update again": "Allow installing apps from Lumen, then press Update again",
   "Failed to download the update": "Failed to download the update",

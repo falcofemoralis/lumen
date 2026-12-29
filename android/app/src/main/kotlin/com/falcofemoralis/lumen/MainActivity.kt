@@ -103,6 +103,11 @@ class MainActivity : FlutterActivity() {
     super.onRequestPermissionsResult(requestCode, permissions, grantResults)
   }
 
+  override fun onStop() {
+    super.onStop()
+    documents?.onStop()
+  }
+
   override fun onDestroy() {
     player?.dispose()
     player = null

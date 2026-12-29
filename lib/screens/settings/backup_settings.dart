@@ -88,8 +88,28 @@ class _BackupSettingsState extends ConsumerState<BackupSettings> {
     try {
       return await openDocument();
     } on NoFilePicker {
-      final List<String> folders = await backupFolders(await _directories());
-      final List<File> files = await findBackups(folders);
+      final List<DownloadDirectory> directories = await _directories();
+      final List<String> folders = await backupFolders(directories);
+      List<File> files = await findBackups(folders);
+      if (files.isEmpty && !await canReadAllFiles(anyFile: true)) {
+        if (!mounted) return null;
+        final bool allowed = await showTvConfirm(
+          context,
+          title: t('Import'),
+          message: t(
+            'No backups found. Android hides files that were saved before the app was reinstalled '
+            'or copied by another app. To find them, allow Lumen access to all files on the next screen.',
+          ),
+          confirmLabel: t('Allow'),
+        );
+        if (allowed && await canReadAllFiles(ask: true, anyFile: true)) {
+          files = await findBackups(folders);
+        }
+      }
+      // File managers show the Downloads folder, but not always the app's own.
+      final String? shared = await canReadAllFiles(anyFile: true)
+          ? directories.where((d) => d.primary).firstOrNull?.path
+          : null;
       if (!mounted) return null;
       if (files.isEmpty) {
         await showTvDialog<void>(
@@ -97,7 +117,7 @@ class _BackupSettingsState extends ConsumerState<BackupSettings> {
           label: t('Import'),
           builder: (context) => _Notice(
             t('No backups found. Put the file into this folder: {{folder}}', {
-              'folder': folders.lastOrNull ?? '',
+              'folder': shared ?? folders.lastOrNull ?? '',
             }),
           ),
         );
