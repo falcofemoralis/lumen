@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/models.dart';
 import '../api/providers.dart';
+import 'config.dart';
 import 'messages.dart';
 import 'providers.dart';
 
@@ -165,8 +166,9 @@ final FutureProvider<int?> secondaryPremiumProvider = FutureProvider<int?>((ref)
 
 /// Whether the voices that need premium are marked: only for those who have it on neither
 /// account. While that is not known (loading, offline) they are not: better a missing mark
-/// than one shown to somebody with premium.
+/// than one shown to somebody with premium. Without an account there is no premium at all.
 final Provider<bool> markPremiumVoicesProvider = Provider<bool>((ref) {
+  if (ref.watch(configProvider.select((c) => c.flag('videosWithoutAccount')))) return true;
   bool lacksPremium(AsyncValue<int?> days) => days.hasValue && (days.value ?? 0) <= 0;
   final AsyncValue<int?> main = ref.watch(profileProvider).whenData((p) => p?.premiumDays);
   return lacksPremium(main) && lacksPremium(ref.watch(secondaryPremiumProvider));

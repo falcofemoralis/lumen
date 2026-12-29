@@ -4,20 +4,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumen/api/models.dart';
 import 'package:lumen/api/rezka/parsers.dart';
+import 'package:lumen/core/config.dart';
+import 'package:lumen/core/providers.dart';
 import 'package:lumen/core/session.dart';
+
+import 'fakes.dart';
 
 /// Whether premium voices are marked, given what is known of both accounts.
 Future<bool> marked({
   required FutureOr<Profile?> Function() main,
   required FutureOr<int?> Function() second,
+  bool guest = false,
 }) async {
   final ProviderContainer container = ProviderContainer.test(
     retry: (_, _) => null,
     overrides: [
+      storageProvider.overrideWithValue(MemoryStorage()),
+      deviceProvider.overrideWithValue(testDevice),
       profileProvider.overrideWith((ref) => main()),
       secondaryPremiumProvider.overrideWith((ref) => second()),
     ],
   );
+  if (guest) container.read(configProvider.notifier).set('videosWithoutAccount', true);
   container.listen(markPremiumVoicesProvider, (_, _) {});
   await Future<void>.delayed(const Duration(milliseconds: 10));
   return container.read(markPremiumVoicesProvider);
@@ -56,6 +64,10 @@ void main() {
     expect(await marked(main: () => account(220), second: () => null), isFalse);
     expect(await marked(main: () => account(null), second: () => 220), isFalse);
     expect(await marked(main: () => null, second: () => 220), isFalse);
+  });
+
+  test('marked whatever the accounts have when videos are requested without one', () async {
+    expect(await marked(main: () => account(220), second: () => 220, guest: true), isTrue);
   });
 
   test('not marked while it is not known', () async {

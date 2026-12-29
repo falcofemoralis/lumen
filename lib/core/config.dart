@@ -74,6 +74,7 @@ class DeviceConfig {
     'checkForUpdates': true,
     'strictConnectionCheck': true,
     'imagesFromMirror': false,
+    'videosWithoutAccount': false,
     'playerDefaultAspectRatio': 'contain',
     'playerDefaultSpeed': 1,
     'isContinueBtnEnabled': false,

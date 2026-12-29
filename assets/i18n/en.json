@@ -527,5 +527,10 @@
   "The site check is reset": "The site check is reset",
   "The site check was not passed": "The site's robot check was not passed. Try again, or reset the site check in the network settings.",
   "Images from the provider": "Images from the provider",
-  "Takes images right from the address of the current provider. Useful if they take long to appear.": "Takes images right from the address of the current provider. Useful if they take long to appear."
+  "Takes images right from the address of the current provider. Useful if they take long to appear.": "Takes images right from the address of the current provider. Useful if they take long to appear.",
+  "Videos without an account": "Videos without an account",
+  "Videos are requested as if you were not logged in, everything else stays with your account. Useful if it plays nothing without premium.": "Videos are requested as if you were not logged in, everything else stays with your account. Useful if it plays nothing without premium.",
+  "In the official mode they are taken from the provider above.": "In the official mode they are taken from the provider above.",
+  "Not used while videos are requested without an account.": "Not used while videos are requested without an account.",
+  "Pick a working provider first: {{provider}} does not answer": "Pick a working provider first: {{provider}} does not answer"
 }

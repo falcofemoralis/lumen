@@ -19,6 +19,7 @@ import '../core/providers.dart';
 import '../core/session.dart';
 import '../downloads/downloads.dart';
 import '../integrations/tv_channels.dart';
+import '../net/http.dart' show HttpException;
 import '../player/native_player.dart' show playerCapabilitiesProvider;
 import '../player/player_storage.dart';
 import '../player/player_utils.dart';
@@ -534,6 +535,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final bool official = api.isOfficialMode;
     final bool autoCdn = api.config.autoCdn;
     final String? secondary = ref.watch(secondaryAccountProvider);
+    final bool guest = ref.watch(configProvider.select((c) => c.flag('videosWithoutAccount')));
     return [
       _switch(
         title: t('Official mode'),
@@ -619,13 +621,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _reloadApp();
         }),
       ),
+      _switch(
+        title: t('Videos without an account'),
+        subtitle: [
+          t('Videos are requested as if you were not logged in, everything else stays with your account. Useful if it plays nothing without premium.'),
+          if (official) t('In the official mode they are taken from the provider above.'),
+        ].join(' '),
+        icon: LucideIcons.userRoundX,
+        value: guest,
+        enabled: !_busy.contains('guest'),
+        onChange: (value) => _run('guest', () => _setGuest(value)),
+      ),
       SettingTile(
         title: t('Second account'),
-        subtitle: secondary == null
-            ? t('Videos are requested as this account, everything else stays with the main one.')
-            : secondary.isEmpty
-                ? t('Logged in')
-                : secondary,
+        subtitle: guest
+            ? t('Not used while videos are requested without an account.')
+            : secondary == null
+                ? t('Videos are requested as this account, everything else stays with the main one.')
+                : secondary.isEmpty
+                    ? t('Logged in')
+                    : secondary,
         icon: LucideIcons.userRoundPlus,
         onSelect: () async {
           final SecondaryAccountNotifier account = ref.read(secondaryAccountProvider.notifier);
@@ -637,6 +652,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         },
       ),
     ];
+  }
+
+  /// A guest cannot use the official mirror, so the provider has to answer first.
+  Future<void> _setGuest(bool value) async {
+    if (value) {
+      try {
+        await _api.validateGuest();
+      } catch (_) {
+        throw HttpException(t(
+          'Pick a working provider first: {{provider}} does not answer',
+          {'provider': _api.guestProvider},
+        ));
+      }
+    }
+    _config.set('videosWithoutAccount', value);
   }
 
   /// RN onOfficialModeChange: switch, then sign in again against the new host; when

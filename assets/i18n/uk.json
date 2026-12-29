@@ -527,5 +527,10 @@
   "The site check is reset": "Перевірку сайту скинуто",
   "The site check was not passed": "Не вдалося пройти перевірку сайту на робота. Спробуйте ще раз або скиньте перевірку сайту в мережевих налаштуваннях.",
   "Images from the provider": "Зображення з дзеркала",
-  "Takes images right from the address of the current provider. Useful if they take long to appear.": "Брати зображення одразу з адреси поточного дзеркала. Корисно, якщо вони довго не з’являються."
+  "Takes images right from the address of the current provider. Useful if they take long to appear.": "Брати зображення одразу з адреси поточного дзеркала. Корисно, якщо вони довго не з’являються.",
+  "Videos without an account": "Відео без акаунта",
+  "Videos are requested as if you were not logged in, everything else stays with your account. Useful if it plays nothing without premium.": "Відео запитуються так, ніби ви не ввійшли в акаунт, усе інше лишається за ним. Корисно, якщо без преміуму він нічого не показує.",
+  "In the official mode they are taken from the provider above.": "В офіційному режимі вони беруться з дзеркала, вказаного вище.",
+  "Not used while videos are requested without an account.": "Не використовується, поки відео запитуються без акаунта.",
+  "Pick a working provider first: {{provider}} does not answer": "Спочатку вкажіть робоче дзеркало: {{provider}} не відповідає"
 }

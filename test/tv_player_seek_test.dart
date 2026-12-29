@@ -15,7 +15,7 @@ import 'fakes.dart';
 
 class _Api implements RezkaApi {
   @override
-  Map<String, String> headers({bool includeCookies = false}) => const {};
+  Map<String, String> get videoHeaders => const {};
 
   @override
   bool get isSignedIn => false;

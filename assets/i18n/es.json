@@ -527,5 +527,10 @@
   "The site check is reset": "Verificación del sitio restablecida",
   "The site check was not passed": "No se pudo pasar la verificación de robots del sitio. Inténtalo de nuevo o restablece la verificación en los ajustes de red.",
   "Images from the provider": "Imágenes desde el proveedor",
-  "Takes images right from the address of the current provider. Useful if they take long to appear.": "Toma las imágenes directamente de la dirección del proveedor actual. Útil si tardan en aparecer."
+  "Takes images right from the address of the current provider. Useful if they take long to appear.": "Toma las imágenes directamente de la dirección del proveedor actual. Útil si tardan en aparecer.",
+  "Videos without an account": "Vídeos sin cuenta",
+  "Videos are requested as if you were not logged in, everything else stays with your account. Useful if it plays nothing without premium.": "Los vídeos se solicitan como si no hubieras iniciado sesión; todo lo demás sigue con tu cuenta. Útil si sin premium no reproduce nada.",
+  "In the official mode they are taken from the provider above.": "En el modo oficial se toman del proveedor indicado arriba.",
+  "Not used while videos are requested without an account.": "No se usa mientras los vídeos se solicitan sin cuenta.",
+  "Pick a working provider first: {{provider}} does not answer": "Elige antes otro proveedor: {{provider}} no responde"
 }

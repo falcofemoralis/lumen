@@ -296,7 +296,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
     final DeviceConfig config = _config;
     await _player.create(
-      headers: _api.headers(includeCookies: true),
+      headers: _api.videoHeaders,
       quality: _quality,
       bufferSeconds: (config['playerBufferTimeSetting'] as num?)?.toInt(),
       backBufferSeconds: config.integer('playerBackBufferTimeSetting'),

@@ -395,7 +395,7 @@ class Film {
   final List<FranchiseItem> franchise;
   final List<FilmCard> related;
 
-  /// Unknown (null) when the page was requested as the second account.
+  /// Unknown (null) when the page was requested as the second account or a guest.
   final List<Bookmark>? bookmarks;
   final List<InfoListItem> includedIn;
   final List<InfoListItem> fromCollections;
