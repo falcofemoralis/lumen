@@ -10,6 +10,7 @@ import '../core/i18n.dart';
 import '../core/messages.dart';
 import '../core/providers.dart';
 import '../core/storage.dart';
+import '../net/site_images.dart';
 import 'deep_links.dart';
 import 'tv_channels.dart';
 
@@ -65,18 +66,18 @@ Future<List<Map<String, Object?>>?> _search(ProviderContainer container, String 
   final DeviceConfig config = container.read(configProvider);
   if (!config.isTV || !config.isConfigured || !config.flag('tvSearchEnabled')) return null;
   final FilmList found = await container.read(apiProvider).search(query, 1);
-  return searchRowsOf(found.films);
+  return searchRowsOf(found.films, container.read(siteImagesProvider));
 }
 
 final RegExp _year = RegExp(r'\b(?:19|20)\d{2}\b');
 
 @visibleForTesting
-List<Map<String, Object?>> searchRowsOf(List<FilmCard> films) => [
+List<Map<String, Object?>> searchRowsOf(List<FilmCard> films, SiteImages images) => [
       for (final FilmCard film in films.where((f) => f.link.isNotEmpty).take(_maxSearchResults))
         {
           'title': film.title,
           'subtitle': film.subtitle.isEmpty ? null : film.subtitle,
-          'poster': film.poster.isEmpty ? null : film.poster,
+          'poster': film.poster.isEmpty ? null : images.resolve(film.poster),
           'link': filmDeepLink(film.link),
           'year': int.tryParse(_year.firstMatch(film.subtitle)?.group(0) ?? ''),
         },

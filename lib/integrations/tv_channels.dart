@@ -8,6 +8,7 @@ import '../api/rezka/rezka_api.dart';
 import '../core/config.dart';
 import '../core/providers.dart';
 import '../core/storage.dart';
+import '../net/site_images.dart';
 import 'deep_links.dart';
 
 final Provider<TvChannels> tvChannelsProvider = Provider<TvChannels>(TvChannels._);
@@ -63,11 +64,12 @@ class TvChannels {
 
   Future<void> _sync() async {
     final RezkaApi api = _ref.read(apiProvider);
+    final SiteImages images = _ref.read(siteImagesProvider);
     final List<Map<String, Object?>> channels = [];
     // One after another: it is not urgent, and the box may be busy with something that is.
     for (final MenuItem menu in api.homeMenu.where((m) => !m.isHidden)) {
       final FilmList list = await api.getHomeMenuFilms(menu, 1);
-      final List<Map<String, Object?>> programs = programsOf(list.films);
+      final List<Map<String, Object?>> programs = programsOf(list.films, images);
       if (programs.isEmpty) continue;
       channels.add({
         'id': 'home:${menu.id}',
@@ -83,7 +85,7 @@ class TvChannels {
   }
 
   @visibleForTesting
-  static List<Map<String, Object?>> programsOf(List<FilmCard> films) {
+  static List<Map<String, Object?>> programsOf(List<FilmCard> films, SiteImages images) {
     final Set<String> seen = {};
     return [
       for (final FilmCard film in films)
@@ -93,7 +95,7 @@ class TvChannels {
             'title': film.title,
             'description': film.subtitle.isEmpty ? null : film.subtitle,
             'link': filmDeepLink(film.link),
-            'poster': film.poster.isEmpty ? null : film.poster,
+            'poster': film.poster.isEmpty ? null : images.resolve(film.poster),
             'series': film.type == FilmType.series || film.type == FilmType.tvShow,
           },
     ];

@@ -509,5 +509,7 @@
   "Reset the site check": "Restablecer la verificación del sitio",
   "If the site does not open: passes its robot check anew. You stay logged in.": "Si el sitio no se abre: vuelve a pasar su verificación de robots. La sesión se mantiene.",
   "The site check is reset": "Verificación del sitio restablecida",
-  "The site check was not passed": "No se pudo pasar la verificación de robots del sitio. Inténtalo de nuevo o restablece la verificación en los ajustes de red."
+  "The site check was not passed": "No se pudo pasar la verificación de robots del sitio. Inténtalo de nuevo o restablece la verificación en los ajustes de red.",
+  "Images from the provider": "Imágenes desde el proveedor",
+  "Takes images right from the address of the current provider. Useful if they take long to appear.": "Toma las imágenes directamente de la dirección del proveedor actual. Útil si tardan en aparecer."
 }

@@ -577,6 +577,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         enabled: !autoCdn,
         onChange: _setCdn,
       ),
+      _switch(
+        title: t('Images from the provider'),
+        subtitle: t('Takes images right from the address of the current provider. Useful if they take long to appear.'),
+        icon: LucideIcons.image,
+        value: ref.watch(configProvider.select((c) => c.flag('imagesFromMirror'))),
+        onChange: (value) {
+          _config.set('imagesFromMirror', value);
+          // The ones that failed try again.
+          _reloadApp();
+        },
+      ),
       _value(
         id: 'shareLink',
         title: t('Official mode share link'),

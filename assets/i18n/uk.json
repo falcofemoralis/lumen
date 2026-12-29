@@ -509,5 +509,7 @@
   "Reset the site check": "Скинути перевірку сайту",
   "If the site does not open: passes its robot check anew. You stay logged in.": "Якщо сайт не відкривається: пройти його перевірку на робота заново. Вхід в акаунт збережеться.",
   "The site check is reset": "Перевірку сайту скинуто",
-  "The site check was not passed": "Не вдалося пройти перевірку сайту на робота. Спробуйте ще раз або скиньте перевірку сайту в мережевих налаштуваннях."
+  "The site check was not passed": "Не вдалося пройти перевірку сайту на робота. Спробуйте ще раз або скиньте перевірку сайту в мережевих налаштуваннях.",
+  "Images from the provider": "Зображення з дзеркала",
+  "Takes images right from the address of the current provider. Useful if they take long to appear.": "Брати зображення одразу з адреси поточного дзеркала. Корисно, якщо вони довго не з’являються."
 }

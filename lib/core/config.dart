@@ -66,6 +66,7 @@ class DeviceConfig {
     'sortVoicesByRating': false,
     'checkForUpdates': true,
     'strictConnectionCheck': true,
+    'imagesFromMirror': false,
     'playerDefaultAspectRatio': 'contain',
     'playerDefaultSpeed': 1,
     'isContinueBtnEnabled': false,

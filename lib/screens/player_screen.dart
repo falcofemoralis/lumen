@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +20,7 @@ import '../core/messages.dart';
 import '../core/network.dart';
 import '../core/system_bars.dart';
 import '../core/session.dart';
+import '../net/site_images.dart';
 import '../player/native_player.dart';
 import '../player/phone_player_controls.dart';
 import '../player/player_storage.dart';
@@ -348,13 +350,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final String poster = _film.poster;
     if (_isTV || poster.isEmpty) return null;
     if (poster.startsWith('/')) return _source(poster);
+    final SiteImages images = ref.read(siteImagesProvider);
     try {
-      final FileInfo? cached = await DefaultCacheManager().getFileFromCache(poster);
+      final FileInfo? cached = await CachedNetworkImageProvider.defaultCacheManager.getFileFromCache(poster);
       if (cached != null) return Uri.file(cached.file.path).toString();
     } catch (error) {
       debugPrint('Artwork: $error');
     }
-    return poster;
+    return images.resolve(poster);
   }
 
   /// A path becomes a url: its name may have characters that mean something in one.

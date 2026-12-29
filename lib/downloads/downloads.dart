@@ -12,6 +12,7 @@ import '../core/i18n.dart';
 import '../core/messages.dart';
 import '../core/providers.dart';
 import '../core/storage.dart';
+import '../net/site_images.dart';
 import 'download_models.dart';
 import 'found_downloads.dart';
 
@@ -398,7 +399,8 @@ class DownloadsNotifier extends Notifier<DownloadsState> {
 
     try {
       if (config.flag('downloadsSavePoster') && film.poster.isNotEmpty && !await File(poster).exists()) {
-        await _enqueue(film, 'poster-${film.id}', film.poster, poster, auxiliary: true);
+        final String url = ref.read(siteImagesProvider).resolve(film.poster);
+        await _enqueue(film, 'poster-${film.id}', url, poster, auxiliary: true);
       }
       for (final (DownloadEntry entry, Map<String, String> subtitles) in added) {
         int index = 0;
