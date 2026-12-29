@@ -27,6 +27,7 @@ import '../player/player_storage.dart';
 import '../player/time_share.dart';
 import '../player/player_utils.dart';
 import '../player/storyboard.dart';
+import '../player/subtitle_choice.dart';
 import '../player/subtitle_style.dart';
 import '../player/video_selector.dart';
 import '../player/watch_log.dart';
@@ -113,6 +114,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   /// What the quality picker shows as picked: `max` stays `max` across episodes.
   late String _overlayQuality;
   Subtitle? _subtitle;
+
+  /// Shown beside [_subtitle], when the settings allow two.
+  Subtitle? _secondSubtitle;
+
+  /// See [chooseSubtitles].
+  bool _mainSubtitleOff = false;
   late double _speed;
   late String _aspect;
 
@@ -150,6 +157,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   bool _resumeAfterSeek = false;
 
   StreamSubscription<PlayerError>? _errors;
+  StreamSubscription<void>? _secondSubtitleErrors;
   late final AppLifecycleListener _lifecycle;
 
   RezkaApi get _api => ref.read(apiProvider);
@@ -172,7 +180,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final String stored = widget.quality ?? _storage.quality;
     _quality = _qualityFor(_video, stored);
     _overlayQuality = stored == kMaxQuality ? kMaxQuality : _quality;
-    _subtitle = _defaultSubtitle(_video);
+    _chooseSubtitles();
     final double speed = _config.number('playerDefaultSpeed');
     _speed = speed > 0 ? speed : 1;
     _aspect = normalizeAspectRatio(_config.string('playerDefaultAspectRatio'));
@@ -180,6 +188,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _player.status.addListener(_onStatus);
     _player.progress.addListener(_onProgress);
     _errors = _player.errors.listen(_onError);
+    _secondSubtitleErrors = _player.secondSubtitleErrors.listen((_) {
+      setState(() => _secondSubtitle = null);
+      Messages.show(t('The second subtitles failed to load'));
+    });
     _saveTimer = Timer.periodic(_saveEvery, (_) {
       if (_player.status.value.isPlaying) _saveTime();
     });
@@ -205,6 +217,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _seekTicker?.cancel();
     _lifecycle.dispose();
     _errors?.cancel();
+    _secondSubtitleErrors?.cancel();
     _player.status.removeListener(_onStatus);
     _player.progress.removeListener(_onProgress);
     _player.dispose();
@@ -244,12 +257,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     return resolveQuality(video, quality);
   }
 
-  static Subtitle? _defaultSubtitle(FilmVideo video) {
-    for (final Subtitle subtitle in video.subtitles) {
-      if (subtitle.isDefault) return subtitle;
-    }
-    return null;
+  void _chooseSubtitles() {
+    final SubtitleChoice choice = chooseSubtitles(_video, _config, mainOff: _mainSubtitleOff);
+    _subtitle = choice.main;
+    _secondSubtitle = choice.second;
   }
+
+  /// One that failed to download would fail the film with it.
+  static bool _isPlayable(Subtitle subtitle) =>
+      subtitle.url.isNotEmpty &&
+      (!subtitle.url.startsWith('/') || File(subtitle.url).existsSync());
+
+  String? get _secondSubtitleUrl => switch (_secondSubtitle) {
+        final Subtitle second when _isPlayable(second) => _source(second.url),
+        _ => null,
+      };
 
   bool get _afrAvailable => _isTV && _caps.autoFrameRate && _config.flag('playerAutoFrameRateEnabled');
   bool get _loudnessAvailable =>
@@ -280,6 +302,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       backBufferSeconds: config.integer('playerBackBufferTimeSetting'),
       resizeMode: _aspect,
       subtitleStyle: subtitleStyleOf(config),
+      secondSubtitleStyle: secondSubtitleStyleOf(config),
       autoFrameRate: _afrAvailable && config.flag('playerAutoFrameRate'),
       loudness: _loudnessStrength,
       mediaSession: !_isTV,
@@ -327,12 +350,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       start: start,
       subtitles: [
         for (final Subtitle s in _video.subtitles)
-          // One that failed to download would fail the film with it.
-          if (s.url.isNotEmpty && (!s.url.startsWith('/') || File(s.url).existsSync()))
+          if (_isPlayable(s))
             PlayerSubtitle(url: _source(s.url), label: s.name, language: s.languageCode),
       ],
       subtitleLabel: _subtitle?.name,
       subtitleLanguage: _subtitle?.languageCode,
+      secondSubtitleUrl: _secondSubtitleUrl,
       title: _film.title,
       subtitle: [
         if (_film.hasSeasons) episodeTitle(_voice),
@@ -458,7 +481,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     setState(() {
       _video = video;
       _voice = voice;
-      _subtitle = _defaultSubtitle(video);
+      _chooseSubtitles();
       _quality = _qualityFor(video, _overlayQuality);
     });
     widget.onVoiceChanged?.call(voice);
@@ -793,23 +816,65 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   Future<void> _pickSubtitle() async {
     const String off = '';
+    const String second = '+';
     final String? code = await _overlay(() => showTvPicker<String>(
           context,
           title: t('Subtitles'),
           options: [
+            if (_hasDualSubtitles)
+              TvPickerOption(
+                [t('Second subtitles'), ?_secondSubtitle?.name].join(': '),
+                second,
+                leading: const Icon(LucideIcons.captions, size: 18),
+              ),
             TvPickerOption(t('Off'), off),
             for (final Subtitle s in _video.subtitles) TvPickerOption(s.name, s.languageCode),
           ],
           selected: _subtitle?.languageCode ?? off,
         ));
     if (code == null || !mounted) return;
+    if (code == second) return _pickSecondSubtitle();
 
     Subtitle? subtitle;
     for (final Subtitle s in _video.subtitles) {
       if (s.languageCode == code) subtitle = s;
     }
+    final Subtitle? previous = _subtitle;
     setState(() => _subtitle = code == off ? null : subtitle);
     await _player.setSubtitle(_subtitle?.name, _subtitle?.languageCode);
+    if (!_hasDualSubtitles || !mounted) return;
+
+    _mainSubtitleOff = code == off;
+    ref.read(configProvider.notifier).set(kMainSubtitleKey, _subtitle?.languageCode);
+    // The same one twice makes no sense: the two change places.
+    if (_subtitle != null && _subtitle?.languageCode == _secondSubtitle?.languageCode) {
+      await _setSecondSubtitle(previous);
+    }
+  }
+
+  bool get _hasDualSubtitles =>
+      _config.flag('playerDualSubtitles') && _video.subtitles.length > 1;
+
+  Future<void> _pickSecondSubtitle() async {
+    const String off = '';
+    final String? code = await _overlay(() => showTvPicker<String>(
+          context,
+          title: t('Second subtitles'),
+          options: [
+            TvPickerOption(t('Off'), off),
+            for (final Subtitle s in _video.subtitles)
+              if (s.languageCode != _subtitle?.languageCode) TvPickerOption(s.name, s.languageCode),
+          ],
+          selected: _secondSubtitle?.languageCode ?? off,
+        ));
+    if (code == null || !mounted) return;
+    await _setSecondSubtitle(subtitleIn(_video, code));
+  }
+
+  Future<void> _setSecondSubtitle(Subtitle? subtitle) async {
+    setState(() => _secondSubtitle = subtitle);
+    ref.read(configProvider.notifier).set(kSecondSubtitleKey, subtitle?.languageCode);
+    await _player.setSecondSubtitle(_secondSubtitleUrl);
   }
 
   /// The controls make way: what is being styled is drawn on the picture.
@@ -817,7 +882,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _closeControls();
     await _overlay(() => showSubtitleStylePanel(
           context,
-          onChanged: () => _player.setSubtitleStyle(subtitleStyleOf(_config)),
+          hasMain: _config.flag('playerSubtitlesCustomStyle'),
+          hasSecond: _hasDualSubtitles,
+          onChanged: () {
+            _player.setSubtitleStyle(subtitleStyleOf(_config));
+            if (secondSubtitleStyleOf(_config) case final Map<String, Object?> style) {
+              _player.setSecondSubtitleStyle(style);
+            }
+          },
         ));
   }
 
@@ -907,6 +979,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       _saveTime();
       final int position = _position;
       final String? language = _subtitle?.languageCode;
+      final String? secondLanguage = _secondSubtitle?.languageCode;
       setState(() {
         _video = video;
         _quality = _qualityFor(video, _overlayQuality);
@@ -914,6 +987,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         for (final Subtitle s in video.subtitles) {
           if (s.languageCode == language) _subtitle = s;
         }
+        _secondSubtitle = subtitleIn(video, secondLanguage);
       });
       await _loadSource(start: Duration(milliseconds: position));
     } catch (error) {
@@ -1140,7 +1214,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           PhonePlayerAction(LucideIcons.forward, () => shareFilm(_api, _film)),
         ],
         if (_loudnessAvailable) PhonePlayerAction(_loudnessIcon, _toggleLoudness),
-        if (hasSubtitles && _config.flag('playerSubtitlesCustomStyle'))
+        if (_canStyleSubtitles)
           PhonePlayerAction(LucideIcons.type, _styleSubtitles),
         PhonePlayerAction(LucideIcons.maximize2, _cycleAspect),
       ],
@@ -1162,8 +1236,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   bool get _hasPlaylist => _film.hasSeasons || _film.hasVoices;
 
+  bool get _canStyleSubtitles =>
+      _hasDualSubtitles ||
+      _video.subtitles.isNotEmpty && _config.flag('playerSubtitlesCustomStyle');
+
   IconData get _subtitleIcon =>
-      _subtitle == null ? LucideIcons.closedCaption : LumenIcons.closedCaptionFilled;
+      _subtitle == null && _secondSubtitle == null ? LucideIcons.closedCaption : LumenIcons.closedCaptionFilled;
 
   IconData get _loudnessIcon =>
       _config.flag('playerVolumeNormalization') ? LumenIcons.volumeLevelledFilled : LumenIcons.volumeLevelled;
@@ -1369,7 +1447,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           if (_hasPlaylist) _action(LucideIcons.listVideo, _pickVideo),
           if (hasSubtitles) _action(_subtitleIcon, _pickSubtitle),
           // Otherwise they follow the TV's captioning settings.
-          if (hasSubtitles && _config.flag('playerSubtitlesCustomStyle'))
+          if (_canStyleSubtitles)
             _action(LucideIcons.type, _styleSubtitles),
           if (!widget.isOffline) _action(_watchBookmarkIcon(), _openBookmarks),
           _action(LucideIcons.maximize2, _cycleAspect),

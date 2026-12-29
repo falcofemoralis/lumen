@@ -874,6 +874,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           enabled: config.flag('playerSubtitlesCustomStyle'),
           onChange: (value) => _config.set(setting.key, value),
         ),
+      _flag('playerDualSubtitles', t('Two subtitles at once'), LucideIcons.languages,
+          subtitle: t(
+              'The list of subtitles in the player gets a second one. The languages picked are remembered.')),
+      if (config.flag('playerDualSubtitles'))
+        for (final SubtitleStyleSetting setting in secondSubtitleStyleSettings())
+          _select<Object>(
+            title: '${t('Second subtitles')}: ${setting.label.toLowerCase()}',
+            subtitle: setting.subtitle,
+            icon: setting.icon,
+            value: config[setting.key],
+            options: setting.options,
+            onChange: (value) => _config.set(setting.key, value),
+          ),
     ];
   }
 

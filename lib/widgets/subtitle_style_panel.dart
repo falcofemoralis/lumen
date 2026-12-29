@@ -15,7 +15,14 @@ import '../tv/tv_focusable.dart';
 ///
 /// Left and Right step through a row's values in place, rather than a list opening over
 /// the picture: the subtitles being styled stay in view, below the panel.
-Future<void> showSubtitleStylePanel(BuildContext context, {required VoidCallback onChanged}) {
+///
+/// With both [hasMain] and [hasSecond], the first row picks which of the two is styled.
+Future<void> showSubtitleStylePanel(
+  BuildContext context, {
+  required VoidCallback onChanged,
+  bool hasMain = true,
+  bool hasSecond = false,
+}) {
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -23,19 +30,30 @@ Future<void> showSubtitleStylePanel(BuildContext context, {required VoidCallback
     // Nothing dims the picture.
     barrierColor: const Color(0x00000000),
     transitionDuration: const Duration(milliseconds: 120),
-    pageBuilder: (context, animation, secondaryAnimation) => _StylePanel(onChanged: onChanged),
+    pageBuilder: (context, animation, secondaryAnimation) =>
+        _StylePanel(onChanged: onChanged, hasMain: hasMain, hasSecond: hasSecond),
     transitionBuilder: (context, animation, secondaryAnimation, child) =>
         FadeTransition(opacity: animation, child: child),
   );
 }
 
-class _StylePanel extends ConsumerWidget {
-  const _StylePanel({required this.onChanged});
+class _StylePanel extends ConsumerStatefulWidget {
+  const _StylePanel({required this.onChanged, required this.hasMain, required this.hasSecond});
 
   final VoidCallback onChanged;
+  final bool hasMain;
+  final bool hasSecond;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_StylePanel> createState() => _StylePanelState();
+}
+
+class _StylePanelState extends ConsumerState<_StylePanel> {
+  late bool _second = !widget.hasMain;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool both = widget.hasMain && widget.hasSecond;
     final DeviceConfig config = ref.watch(configProvider);
 
     void step(SubtitleStyleSetting setting, int direction) {
@@ -43,7 +61,7 @@ class _StylePanel extends ConsumerWidget {
       final int current = setting.selectedIn(ref.read(configProvider));
       final int next = current < 0 ? 0 : (current + direction) % count;
       ref.read(configProvider.notifier).set(setting.key, setting.options[next].value);
-      onChanged();
+      widget.onChanged();
     }
 
     return Align(
@@ -66,21 +84,40 @@ class _StylePanel extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                       child: Text(
-                        t('Subtitles style'),
+                        widget.hasMain ? t('Subtitles style') : t('Second subtitles'),
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                       ),
                     ),
-                    for (final (int i, SubtitleStyleSetting setting)
-                        in subtitleStyleSettings().indexed)
-                      _StyleRow(
-                        label: setting.label,
-                        value: switch (setting.selectedIn(config)) {
-                          -1 => '${config[setting.key] ?? '-'}',
-                          final int selected => setting.options[selected].label,
-                        },
-                        autofocus: i == 0,
-                        onStep: (direction) => step(setting, direction),
+                    // Not all of them fit a phone held sideways.
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (both)
+                              _StyleRow(
+                                label: t('Subtitles'),
+                                value: _second ? t('Second subtitles') : t('Main subtitles'),
+                                autofocus: true,
+                                onStep: (_) => setState(() => _second = !_second),
+                              ),
+                            for (final (int i, SubtitleStyleSetting setting) in (_second
+                                    ? secondSubtitleStyleSettings()
+                                    : subtitleStyleSettings())
+                                .indexed)
+                              _StyleRow(
+                                label: setting.label,
+                                value: switch (setting.selectedIn(config)) {
+                                  -1 => '${config[setting.key] ?? '-'}',
+                                  final int selected => setting.options[selected].label,
+                                },
+                                autofocus: i == 0 && !both,
+                                onStep: (direction) => step(setting, direction),
+                              ),
+                          ],
+                        ),
                       ),
+                    ),
                   ],
                 ),
               ),

@@ -127,6 +127,8 @@ class PlayerChannel private constructor(private val activity: Activity) :
       "setWidthFraction" -> player.setWidthFraction((args["fraction"] as Number).toDouble())
       "setSubtitle" -> player.setSubtitle(args["label"] as? String, args["language"] as? String)
       "setSubtitleStyle" -> player.setSubtitleStyle(args["style"] as? Map<*, *>)
+      "setSecondSubtitle" -> player.setSecondSubtitle(args["url"] as? String)
+      "setSecondSubtitleStyle" -> player.setSecondSubtitleStyle(args["style"] as? Map<*, *>)
       "setAutoFrameRate" -> player.setAutoFrameRate(args["enabled"] == true)
       "autoFrameRateStatus" -> {
         result.success(player.autoFrameRateStatus())
