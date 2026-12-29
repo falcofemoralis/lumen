@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -720,8 +721,8 @@ class _VoiceFlag extends StatelessWidget {
   final String url;
 
   @override
-  Widget build(BuildContext context) => Image.network(
-    url,
+  Widget build(BuildContext context) => Image(
+    image: CachedNetworkImageProvider(url),
     width: 20,
     errorBuilder: (context, error, stack) => const SizedBox.shrink(),
   );

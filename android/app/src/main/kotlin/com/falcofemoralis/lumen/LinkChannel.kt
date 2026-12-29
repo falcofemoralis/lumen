@@ -13,7 +13,6 @@ import io.flutter.plugin.common.MethodChannel
  * `share` offers a text to other apps.
  */
 object LinkChannel {
-  private const val STUBS_PACKAGE = "com.android.tv.frameworkpackagestubs"
 
   fun register(messenger: BinaryMessenger, context: Context) {
     MethodChannel(messenger, "lumen/link").setMethodCallHandler { call, result ->
@@ -43,7 +42,7 @@ object LinkChannel {
       // be copied. This app's own deep links do not count either.
       val handlers = context.packageManager.queryIntentActivities(intent, 0)
         .map { it.activityInfo.packageName }
-        .filter { it != context.packageName && it != STUBS_PACKAGE }
+        .filter { it != context.packageName && !SystemStubs.isStub(it) }
       if (handlers.isEmpty()) {
         result.success(false)
         return@setMethodCallHandler

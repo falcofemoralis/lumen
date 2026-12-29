@@ -127,9 +127,10 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
         film = ref.read(localScheduleMarksProvider).apply(film);
       }
       // a signed-in account tracks what was watched on the site, the page says so already;
-      // unless it was requested as the second account, whose progress is not the user's
+      // unless it was requested as the second account or a guest, whose progress is not the
+      // user's
       final api = ref.read(apiProvider);
-      if (!api.isSignedIn || api.isSecondarySignedIn || ref.read(configProvider).isLocalLibrary) {
+      if (!api.isFilmPageOwn || ref.read(configProvider).isLocalLibrary) {
         film = await _withSavedVoice(film);
       }
       if (mounted) setState(() => _film = film);
@@ -410,6 +411,11 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
   Widget build(BuildContext context) {
     ref.listen(reconnectProvider, (_, _) {
       if (_error != null) _load();
+    });
+    // Whether it can be watched, and in which voices, depends on who asked for the page.
+    ref.listen(configProvider.select((c) => c.flag('videosWithoutAccount')), (_, _) {
+      _lastVoice = null;
+      _load();
     });
     if (!ref.watch(isTvProvider)) return Scaffold(body: _buildPhone());
     return Scaffold(

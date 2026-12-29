@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,8 +81,8 @@ class _RatingRow extends StatelessWidget {
                           child: Text(rating.title, style: TextStyle(fontSize: 14, color: color)),
                         ),
                         if (rating.img case final String img when img.isNotEmpty)
-                          Image.network(
-                            img,
+                          Image(
+                            image: CachedNetworkImageProvider(img),
                             width: 20,
                             errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           ),

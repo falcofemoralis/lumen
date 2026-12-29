@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show DisplayFeature, DisplayFeatureType;
 
 import 'package:flutter/gestures.dart' show kDoubleTapSlop, kDoubleTapTimeout;
 import 'package:flutter/services.dart';
@@ -35,6 +36,9 @@ const double _slideSideways = 20;
 
 /// Where Android's own swipes for the status and navigation bars begin.
 const double _systemEdge = 24;
+
+/// How far from its edge of the screen a bar of controls reaches, with a bit to spare.
+const double _barReach = 130;
 
 /// RN `modal`.
 const Color _dim = Color(0x99000000);
@@ -315,7 +319,6 @@ class _PhonePlayerControlsState extends ConsumerState<PhonePlayerControls> {
     final bool slides = !widget.locked &&
         ref.watch(configProvider
             .select((c) => c.flag('playerVolumeGesture') || c.flag('playerBrightnessGesture')));
-    final EdgeInsets cutout = MediaQuery.paddingOf(context);
 
     return Stack(
       fit: StackFit.expand,
@@ -351,7 +354,7 @@ class _PhonePlayerControlsState extends ConsumerState<PhonePlayerControls> {
                   right: 0,
                   top: 0,
                   child: Padding(
-                    padding: cutout.copyWith(bottom: 0) + const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    padding: _barInsets(context, top: true) + const EdgeInsets.fromLTRB(16, 16, 16, 0),
                     child: _buildTop(),
                   ),
                 ),
@@ -360,7 +363,7 @@ class _PhonePlayerControlsState extends ConsumerState<PhonePlayerControls> {
                   right: 0,
                   bottom: 0,
                   child: Padding(
-                    padding: cutout.copyWith(top: 0) + const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    padding: _barInsets(context, top: false) + const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     child: _buildBottom(),
                   ),
                 ),
@@ -370,6 +373,32 @@ class _PhonePlayerControlsState extends ConsumerState<PhonePlayerControls> {
         ),
         IgnorePointer(child: _buildIndicators()),
       ],
+    );
+  }
+
+  /// The bars go from edge to edge. A side with a camera keeps its room only when the camera
+  /// is over the bar itself: held sideways, most phones have it halfway up, between the bars,
+  /// and the room left for it would only push the controls off the edge.
+  EdgeInsets _barInsets(BuildContext context, {required bool top}) {
+    final EdgeInsets safe = MediaQuery.paddingOf(context);
+    final Size size = MediaQuery.sizeOf(context);
+    final Rect bar = Rect.fromLTWH(0, top ? 0 : size.height - _barReach, size.width, _barReach);
+    final List<Rect> cameras = [
+      for (final DisplayFeature feature in MediaQuery.displayFeaturesOf(context))
+        if (feature.type == DisplayFeatureType.cutout) feature.bounds,
+    ];
+
+    double side(double inset, bool Function(Rect) isHere) {
+      final Iterable<Rect> here = cameras.where(isHere);
+      // Without a camera there the room is for something else, such as the system's buttons.
+      return here.isEmpty || here.any(bar.overlaps) ? inset : 0;
+    }
+
+    return EdgeInsets.only(
+      left: side(safe.left, (camera) => camera.center.dx < size.width / 2),
+      right: side(safe.right, (camera) => camera.center.dx > size.width / 2),
+      top: top ? safe.top : 0,
+      bottom: top ? 0 : safe.bottom,
     );
   }
 

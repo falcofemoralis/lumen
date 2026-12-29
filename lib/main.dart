@@ -21,6 +21,7 @@ import 'downloads/downloads.dart';
 import 'integrations/background.dart';
 import 'integrations/integrations.dart';
 import 'integrations/launch_requests.dart';
+import 'net/site_images.dart';
 import 'screens/welcome_screen.dart';
 import 'theme.dart';
 import 'tv/tv_focus_region.dart';
@@ -53,6 +54,7 @@ Future<void> main() async {
       deviceProvider.overrideWithValue(device),
     ],
   );
+  SiteImageCache.install(container.read(siteImagesProvider));
   // Takes note of what finished while the app was closed, and goes on with the rest.
   container.read(downloadsProvider);
   registerCloudflareSolver(container.read(cloudflareProvider));

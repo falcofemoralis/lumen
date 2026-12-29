@@ -1,3 +1,5 @@
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -246,5 +248,65 @@ void main() {
     expect(calls.single.$1, 'seekTo');
     expect(calls.single.$2, closeTo(500000, 2000));
     await finish(tester);
+  });
+
+  group('a camera at the side', () {
+    /// A camera [bounds] in the screen, and the room the system asks for because of it.
+    void camera(WidgetTester tester, Rect bounds, {double left = 0, double right = 0}) {
+      tester.view.padding = FakeViewPadding(left: left, right: right);
+      tester.view.displayFeatures = [
+        DisplayFeature(
+          bounds: bounds,
+          type: DisplayFeatureType.cutout,
+          state: DisplayFeatureState.unknown,
+        ),
+      ];
+    }
+
+    (double, double, double, double) edges(WidgetTester tester) {
+      final Rect bar = tester.getRect(find.byType(PhoneSeekBar));
+      return (
+        tester.getRect(find.byIcon(LucideIcons.arrowLeft)).center.dx,
+        900 - tester.getRect(find.byIcon(LucideIcons.lockKeyholeOpen)).center.dx,
+        bar.left,
+        900 - bar.right,
+      );
+    }
+
+    testWidgets('halfway up does not move the controls, whichever side it is on', (tester) async {
+      await pump(tester, visible: true);
+      final plain = edges(tester);
+      expect(plain.$3, 16);
+      expect(plain.$4, 16);
+
+      camera(tester, const Rect.fromLTWH(0, 180, 42, 40), left: 42);
+      await tester.pump();
+      expect(edges(tester), plain);
+
+      camera(tester, const Rect.fromLTWH(858, 180, 42, 40), right: 42);
+      await tester.pump();
+      expect(edges(tester), plain);
+      await finish(tester);
+    });
+
+    testWidgets('in a corner moves only the bar it is over', (tester) async {
+      await pump(tester, visible: true);
+      final plain = edges(tester);
+
+      camera(tester, const Rect.fromLTWH(0, 10, 42, 40), left: 42);
+      await tester.pump();
+      expect(edges(tester), (plain.$1 + 42, plain.$2, plain.$3, plain.$4));
+      await finish(tester);
+    });
+
+    testWidgets('room asked for by something else is kept', (tester) async {
+      await pump(tester, visible: true);
+      final plain = edges(tester);
+
+      tester.view.padding = const FakeViewPadding(right: 48);
+      await tester.pump();
+      expect(edges(tester), (plain.$1, plain.$2 + 48, plain.$3, plain.$4 + 48));
+      await finish(tester);
+    });
   });
 }

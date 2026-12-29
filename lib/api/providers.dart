@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/config.dart';
 import '../core/providers.dart';
 import '../net/cloudflare.dart';
 import '../net/cookies.dart';
@@ -30,5 +31,6 @@ final Provider<RezkaApi> apiProvider = Provider<RezkaApi>((ref) {
     configBox: storage.config,
     misc: storage.misc,
     device: ref.watch(deviceProvider),
+    videosWithoutAccount: () => ref.read(configProvider).flag('videosWithoutAccount'),
   );
 });

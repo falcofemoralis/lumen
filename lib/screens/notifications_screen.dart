@@ -13,6 +13,7 @@ import '../core/network.dart';
 import '../core/notifications.dart';
 import '../core/session.dart';
 import '../theme.dart';
+import '../tv/tv_back_to_top.dart';
 import '../widgets/film_card_tile.dart';
 import '../widgets/login_form.dart';
 import '../widgets/phone_film_card.dart';
@@ -281,39 +282,41 @@ class _NotificationsState extends ConsumerState<_Notifications> {
         final FilmCard? firstFilm = groups.expand((g) => g.items).map((i) => i.film).nonNulls.firstOrNull;
         // Only when nothing real has focus: the user may be in the drawer as it lands.
         final bool takeFocus = FocusManager.instance.primaryFocus is FocusScopeNode?;
-        return CustomScrollView(
-          slivers: [
-            for (final NotificationGroup group in groups) ...[
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(_hPadding, 20, _hPadding, 16),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    group.date,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+        return TvBackToTop(
+          child: CustomScrollView(
+            slivers: [
+              for (final NotificationGroup group in groups) ...[
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(_hPadding, 20, _hPadding, 16),
+                  sliver: SliverToBoxAdapter(
+                    child: Text(
+                      group.date,
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: _hPadding),
-                sliver: SliverGrid.list(
-                  gridDelegate: grid,
-                  children: [
-                    for (final NotificationItem item in group.items)
-                      if (item.film case final FilmCard film)
-                        FilmCardTile(
-                          card: film,
-                          width: cardWidth,
-                          autofocus: takeFocus && identical(film, firstFilm),
-                          onSelect: () => _openFilm(film),
-                          onLongSelect: () => _openMenu(film),
-                        ),
-                  ],
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: _hPadding),
+                  sliver: SliverGrid.list(
+                    gridDelegate: grid,
+                    children: [
+                      for (final NotificationItem item in group.items)
+                        if (item.film case final FilmCard film)
+                          FilmCardTile(
+                            card: film,
+                            width: cardWidth,
+                            autofocus: takeFocus && identical(film, firstFilm),
+                            onSelect: () => _openFilm(film),
+                            onLongSelect: () => _openMenu(film),
+                          ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
+              // Room for the last row to scroll up to the focus position.
+              const SliverToBoxAdapter(child: SizedBox(height: 240)),
             ],
-            // Room for the last row to scroll up to the focus position.
-            const SliverToBoxAdapter(child: SizedBox(height: 240)),
-          ],
+          ),
         );
       },
     );

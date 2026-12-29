@@ -1,7 +1,7 @@
 name: lumen
 description: "Lumen, a client for Rezka on Android phones and Android TV."
 publish_to: 'none'
-version: 2.0.0+27
+version: 2.0.1+28
 
 environment:
   sdk: ^3.14.0

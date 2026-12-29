@@ -33,7 +33,7 @@ const String _localBookmarksKey = 'localBookmarks';
 const String _localHistoryKey = 'localHistory';
 const String _localCommentsKey = 'localComments';
 
-const Set<String> _networkKeys = {'strictConnectionCheck'};
+const Set<String> _networkKeys = {'strictConnectionCheck', 'videosWithoutAccount'};
 const Set<String> _playerKeys = {'hidePremiumVoices'};
 const Set<String> _otherKeys = {'checkForUpdates', 'isFirestore'};
 

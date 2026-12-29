@@ -120,14 +120,17 @@ typedef CookieMap = Map<String, StoredCookie>;
 /// The app manages cookies itself: every request gets the jar's cookies for its host
 /// and every response's `Set-Cookie` headers are merged back.
 class CookieJar {
-  CookieJar(this._box);
+  CookieJar(StoreBox this._box);
 
-  final StoreBox _box;
+  /// Kept only while the app runs.
+  CookieJar.inMemory() : _box = null;
+
+  final StoreBox? _box;
   final Map<String, CookieMap> _cache = {};
 
   CookieMap get(String hostname) {
     return _cache.putIfAbsent(hostname, () {
-      final Map<String, Object?>? stored = _box.loadMap(hostname);
+      final Map<String, Object?>? stored = _box?.loadMap(hostname);
       if (stored == null) return {};
       return {
         for (final MapEntry<String, Object?> entry in stored.entries)
@@ -139,12 +142,12 @@ class CookieJar {
 
   void set(String hostname, CookieMap cookies) {
     _cache[hostname] = cookies;
-    _box.save(hostname, {for (final c in cookies.entries) c.key: c.value.toJson()});
+    _box?.save(hostname, {for (final c in cookies.entries) c.key: c.value.toJson()});
   }
 
   /// Drops the cookies with such a name, of every host.
   void removeWhere(bool Function(String name) test) {
-    for (final String hostname in [..._box.keys]) {
+    for (final String hostname in {..._cache.keys, ...?_box?.keys}) {
       final CookieMap cookies = get(hostname);
       final CookieMap left = {
         for (final e in cookies.entries)
@@ -155,7 +158,7 @@ class CookieJar {
   }
 
   void reset() {
-    _box.clear();
+    _box?.clear();
     _cache.clear();
   }
 

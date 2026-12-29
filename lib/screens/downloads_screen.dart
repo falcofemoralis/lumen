@@ -13,6 +13,7 @@ import '../downloads/download_models.dart';
 import '../downloads/downloads.dart';
 import '../player/video_selector.dart';
 import '../theme.dart';
+import '../tv/tv_back_to_top.dart';
 import '../tv/tv_focus_region.dart';
 import '../tv/tv_focusable.dart';
 import '../widgets/find_downloads.dart';
@@ -263,32 +264,34 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         final double padV = math.max(24, constraints.maxHeight / _rowsOnScreen * bleed);
         final double padH = math.max(24, constraints.maxWidth * bleed);
         final double rowHeight = (constraints.maxHeight - padV * 2) / _rowsOnScreen - _gap;
-        return ListView.separated(
-          padding: EdgeInsets.fromLTRB(padH, padV, padH, math.max(padV, rowHeight * bleed + 24)),
-          scrollCacheExtent: ScrollCacheExtent.pixels(rowHeight * 2),
-          itemCount: films.length,
-          separatorBuilder: (_, _) => const SizedBox(height: _gap),
-          itemBuilder: (context, index) {
-            final DownloadedFilm item = films[index];
-            return SizedBox(
-              key: ValueKey(item.film.id),
-              height: rowHeight,
-              child: ZoomRow(
-                zoom: _zoom,
-                children: [
-                  Expanded(
-                    child: TvFocusable(
-                      focusNode: _nodeFor(item.film.id),
-                      autofocus: index == 0 && _takesFocus(context),
-                      onSelect: () => _play(item),
-                      builder: (context, focused) => _FilmRow(item: item, focused: focused),
+        return TvBackToTop(
+          child: ListView.separated(
+            padding: EdgeInsets.fromLTRB(padH, padV, padH, math.max(padV, rowHeight * bleed + 24)),
+            scrollCacheExtent: ScrollCacheExtent.pixels(rowHeight * 2),
+            itemCount: films.length,
+            separatorBuilder: (_, _) => const SizedBox(height: _gap),
+            itemBuilder: (context, index) {
+              final DownloadedFilm item = films[index];
+              return SizedBox(
+                key: ValueKey(item.film.id),
+                height: rowHeight,
+                child: ZoomRow(
+                  zoom: _zoom,
+                  children: [
+                    Expanded(
+                      child: TvFocusable(
+                        focusNode: _nodeFor(item.film.id),
+                        autofocus: index == 0 && _takesFocus(context),
+                        onSelect: () => _play(item),
+                        builder: (context, focused) => _FilmRow(item: item, focused: focused),
+                      ),
                     ),
-                  ),
-                  RoundIconButton(icon: LucideIcons.ellipsisVertical, onPressed: () => _openActions(item)),
-                ],
-              ),
-            );
-          },
+                    RoundIconButton(icon: LucideIcons.ellipsisVertical, onPressed: () => _openActions(item)),
+                  ],
+                ),
+              );
+            },
+          ),
         );
       },
     );

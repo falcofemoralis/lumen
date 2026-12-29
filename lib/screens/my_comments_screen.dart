@@ -11,6 +11,7 @@ import '../core/dates.dart';
 import '../core/i18n.dart';
 import '../core/local_comments.dart';
 import '../theme.dart';
+import '../tv/tv_back_to_top.dart';
 import '../tv/tv_focus_region.dart';
 import '../tv/tv_focusable.dart';
 import '../widgets/login_form.dart' show InfoBlock;
@@ -144,31 +145,33 @@ class _MyCommentsScreenState extends ConsumerState<MyCommentsScreen> {
         final double padV = math.max(24, constraints.maxHeight / _rowsOnScreen * bleed);
         final double padH = math.max(24, constraints.maxWidth * bleed);
         final double rowHeight = (constraints.maxHeight - padV * 2) / _rowsOnScreen - _gap;
-        return ListView.builder(
-          padding: EdgeInsets.fromLTRB(padH, padV, padH, math.max(padV, rowHeight * bleed + 24)),
-          itemExtent: rowHeight + _gap,
-          itemCount: items.length,
-          itemBuilder: (context, index) {
-            final LocalComment item = items[index];
-            return Padding(
-              key: ValueKey(item.id),
-              padding: const EdgeInsets.only(bottom: _gap),
-              child: ZoomRow(
-                zoom: _zoom,
-                children: [
-                  Expanded(
-                    child: TvFocusable(
-                      focusNode: _nodeFor(item),
-                      autofocus: index == 0,
-                      onSelect: () => _open(item),
-                      builder: (context, focused) => _CommentView(item: item, focused: focused),
+        return TvBackToTop(
+          child: ListView.builder(
+            padding: EdgeInsets.fromLTRB(padH, padV, padH, math.max(padV, rowHeight * bleed + 24)),
+            itemExtent: rowHeight + _gap,
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final LocalComment item = items[index];
+              return Padding(
+                key: ValueKey(item.id),
+                padding: const EdgeInsets.only(bottom: _gap),
+                child: ZoomRow(
+                  zoom: _zoom,
+                  children: [
+                    Expanded(
+                      child: TvFocusable(
+                        focusNode: _nodeFor(item),
+                        autofocus: index == 0,
+                        onSelect: () => _open(item),
+                        builder: (context, focused) => _CommentView(item: item, focused: focused),
+                      ),
                     ),
-                  ),
-                  RoundIconButton(icon: LucideIcons.trash2, onPressed: () => _forget(item)),
-                ],
-              ),
-            );
-          },
+                    RoundIconButton(icon: LucideIcons.trash2, onPressed: () => _forget(item)),
+                  ],
+                ),
+              );
+            },
+          ),
         );
       },
     );

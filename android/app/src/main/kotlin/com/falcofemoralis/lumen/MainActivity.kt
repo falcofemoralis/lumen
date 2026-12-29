@@ -3,7 +3,9 @@ package com.falcofemoralis.lumen
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager.LayoutParams
 import androidx.media3.common.util.UnstableApi
 import com.falcofemoralis.lumen.downloads.DownloadsChannel
 import com.falcofemoralis.lumen.player.PlayerChannel
@@ -46,6 +48,22 @@ class MainActivity : FlutterActivity() {
     // FlutterActivity clears the window background for a transparent mode; black instead,
     // so the window itself is opaque (nothing of the launcher can show through).
     window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
+    drawUnderCutout()
+  }
+
+  /**
+   * Android 15 does this by itself. Before it, a window held sideways or without the status
+   * bar ends at the camera, with a black strip beside the video.
+   */
+  private fun drawUnderCutout() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+    window.attributes = window.attributes.apply {
+      layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+      } else {
+        LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+      }
+    }
   }
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -83,6 +101,11 @@ class MainActivity : FlutterActivity() {
   override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
     if (downloads?.onRequestPermissionsResult(requestCode) == true) return
     super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+  }
+
+  override fun onStop() {
+    super.onStop()
+    documents?.onStop()
   }
 
   override fun onDestroy() {

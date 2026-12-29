@@ -12,6 +12,7 @@ import '../core/messages.dart';
 import '../core/network.dart';
 import '../screens/film_screen.dart';
 import '../theme.dart';
+import '../tv/tv_back_to_top.dart';
 import '../tv/tv_focus_region.dart';
 import '../tv/tv_focusable.dart';
 import 'film_card_tile.dart';
@@ -343,70 +344,75 @@ class _TvFilmPagerState extends ConsumerState<_TvFilmPager> {
           mainAxisExtent: cardHeight,
         );
 
-        return CustomScrollView(
-          controller: _scroll,
-          // Keep two rows built below the viewport so D-pad Down always finds a target.
-          scrollCacheExtent: ScrollCacheExtent.pixels((cardHeight + _mainSpacing) * 2),
-          slivers: [
-            if (_pager.header != null)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(_hPadding, 12, _hPadding, 12),
-                sliver: SliverToBoxAdapter(child: _pager.header),
-              )
-            else if (_hasTabs)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(_hPadding, 12, _hPadding, 12),
-                sliver: SliverToBoxAdapter(
-                  child: _MenuTabs(
-                    menu: _menu,
-                    selected: _tabIndex,
-                    pending: _tabPending,
-                    nodes: _tabNodes,
-                    sortingLabel: _sortingLabel(_menu[_tabIndex]),
-                    trailing: _pager.menuTrailing,
-                    onFocus: _onTabFocused,
-                    onEdge: _onTabsEdge,
-                    onSelect: _onTab,
-                  ),
-                ),
-              )
-            else
-              const SliverToBoxAdapter(child: SizedBox(height: 20)),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: _hPadding, vertical: 8),
-              sliver: !_pager.enabled
-                  ? const SliverToBoxAdapter(child: SizedBox.shrink())
-                  : showSkeleton
-                  ? SliverSkeleton(
-                      sliver: SliverGrid.builder(
-                        gridDelegate: grid,
-                        itemCount: columns * 2,
-                        itemBuilder: (context, index) => const _CardSkeleton(),
-                      ),
-                    )
-                  : SliverGrid.builder(
-                      gridDelegate: grid,
-                      itemCount: _items.length,
-                      itemBuilder: (context, index) {
-                        final FilmCard card = _items[index];
-                        return FilmCardTile(
-                          key: ValueKey('${card.id}:$index'),
-                          focusNode: index == 0 ? _firstCardNode : null,
-                          card: card,
-                          width: cardWidth,
-                          // First card gets focus on start, but only if nothing real is
-                          // focused yet (the user may already be in the drawer when the
-                          // first page lands).
-                          autofocus:
-                              index == 0 && FocusManager.instance.primaryFocus is FocusScopeNode?,
-                          onFocus: () => _onCardFocused(index, columns),
-                          onSelect: () => _openFilm(card),
-                        );
-                      },
+        return TvBackToTop(
+          first: _firstCardNode,
+          // Not to the films of a tab that is being left.
+          enabled: !_tabPending,
+          child: CustomScrollView(
+            controller: _scroll,
+            // Keep two rows built below the viewport so D-pad Down always finds a target.
+            scrollCacheExtent: ScrollCacheExtent.pixels((cardHeight + _mainSpacing) * 2),
+            slivers: [
+              if (_pager.header != null)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(_hPadding, 12, _hPadding, 12),
+                  sliver: SliverToBoxAdapter(child: _pager.header),
+                )
+              else if (_hasTabs)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(_hPadding, 12, _hPadding, 12),
+                  sliver: SliverToBoxAdapter(
+                    child: _MenuTabs(
+                      menu: _menu,
+                      selected: _tabIndex,
+                      pending: _tabPending,
+                      nodes: _tabNodes,
+                      sortingLabel: _sortingLabel(_menu[_tabIndex]),
+                      trailing: _pager.menuTrailing,
+                      onFocus: _onTabFocused,
+                      onEdge: _onTabsEdge,
+                      onSelect: _onTab,
                     ),
-            ),
-            if (_pager.enabled && !showSkeleton) SliverToBoxAdapter(child: _buildFooter()),
-          ],
+                  ),
+                )
+              else
+                const SliverToBoxAdapter(child: SizedBox(height: 20)),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: _hPadding, vertical: 8),
+                sliver: !_pager.enabled
+                    ? const SliverToBoxAdapter(child: SizedBox.shrink())
+                    : showSkeleton
+                    ? SliverSkeleton(
+                        sliver: SliverGrid.builder(
+                          gridDelegate: grid,
+                          itemCount: columns * 2,
+                          itemBuilder: (context, index) => const _CardSkeleton(),
+                        ),
+                      )
+                    : SliverGrid.builder(
+                        gridDelegate: grid,
+                        itemCount: _items.length,
+                        itemBuilder: (context, index) {
+                          final FilmCard card = _items[index];
+                          return FilmCardTile(
+                            key: ValueKey('${card.id}:$index'),
+                            focusNode: index == 0 ? _firstCardNode : null,
+                            card: card,
+                            width: cardWidth,
+                            // First card gets focus on start, but only if nothing real is
+                            // focused yet (the user may already be in the drawer when the
+                            // first page lands).
+                            autofocus:
+                                index == 0 && FocusManager.instance.primaryFocus is FocusScopeNode?,
+                            onFocus: () => _onCardFocused(index, columns),
+                            onSelect: () => _openFilm(card),
+                          );
+                        },
+                      ),
+              ),
+              if (_pager.enabled && !showSkeleton) SliverToBoxAdapter(child: _buildFooter()),
+            ],
+          ),
         );
       },
     );

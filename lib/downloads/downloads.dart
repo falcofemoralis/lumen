@@ -12,6 +12,7 @@ import '../core/i18n.dart';
 import '../core/messages.dart';
 import '../core/providers.dart';
 import '../core/storage.dart';
+import '../net/site_images.dart';
 import 'download_models.dart';
 import 'found_downloads.dart';
 
@@ -52,8 +53,8 @@ abstract final class _Native {
       await channel.invokeMethod<bool>('prepare', {'path': path}) ?? false;
 
   /// Whether files put there by somebody else can be read. [ask] the user for it otherwise.
-  static Future<bool> access({bool ask = false}) async =>
-      await channel.invokeMethod<bool>('access', {'ask': ask}) ?? false;
+  static Future<bool> access({bool ask = false, bool anyFile = false}) async =>
+      await channel.invokeMethod<bool>('access', {'ask': ask, 'anyFile': anyFile}) ?? false;
 
   static Future<void> enqueue({
     required String id,
@@ -88,8 +89,10 @@ final FutureProvider<List<DownloadDirectory>> downloadDirectoriesProvider =
 Future<bool> prepareFolder(String folder) => _Native.prepare(folder);
 
 /// Whether files the app does not know to be its own can be read, which are the ones from
-/// before it was reinstalled. [ask]: sends the user to the permission.
-Future<bool> canReadAllFiles({bool ask = false}) => _Native.access(ask: ask);
+/// before it was reinstalled. [ask]: sends the user to the permission. [anyFile]: videos are
+/// not enough.
+Future<bool> canReadAllFiles({bool ask = false, bool anyFile = false}) =>
+    _Native.access(ask: ask, anyFile: anyFile);
 
 /// "Open folder": the system's downloads app, false when there is none (most TVs).
 Future<bool> openDownloadsFolder() async =>
@@ -398,7 +401,8 @@ class DownloadsNotifier extends Notifier<DownloadsState> {
 
     try {
       if (config.flag('downloadsSavePoster') && film.poster.isNotEmpty && !await File(poster).exists()) {
-        await _enqueue(film, 'poster-${film.id}', film.poster, poster, auxiliary: true);
+        final String url = ref.read(siteImagesProvider).resolve(film.poster);
+        await _enqueue(film, 'poster-${film.id}', url, poster, auxiliary: true);
       }
       for (final (DownloadEntry entry, Map<String, String> subtitles) in added) {
         int index = 0;

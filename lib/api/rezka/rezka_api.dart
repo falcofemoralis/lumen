@@ -68,6 +68,7 @@ class RezkaApi {
     required this.configBox,
     required this.misc,
     required this.device,
+    required this.videosWithoutAccount,
   });
 
   final LumenHttp http;
@@ -75,6 +76,13 @@ class RezkaApi {
   final StoreBox configBox;
   final StoreBox misc;
   final DeviceInfo device;
+
+  /// The setting: videos are requested as a guest, who may watch what an account without
+  /// premium may not.
+  final bool Function() videosWithoutAccount;
+
+  /// The guest's cookies; never those of an account.
+  final CookieJar guestJar = CookieJar.inMemory();
 
   static const String name = 'Rezka';
   static const String officialMirror = 'https://hdrzk.org';
@@ -187,28 +195,41 @@ class RezkaApi {
 
   /// Request headers. [includeCookies] is for requests made outside [LumenHttp] (the
   /// native player), which do not get the jar applied otherwise.
-  Map<String, String> headers({bool includeCookies = false}) {
-    final String host = _host;
+  Map<String, String> headers({bool includeCookies = false}) =>
+      _headers(mainJar, includeCookies: includeCookies);
+
+  /// The headers a video is played with.
+  Map<String, String> get videoHeaders => _headers(_guestJar ?? mainJar, includeCookies: true);
+
+  Map<String, String> _headers(CookieJar jar, {bool includeCookies = false}) {
+    final bool guest = _isGuest(jar);
+    final String host = guest ? Uri.parse(guestProvider).host : _host;
+    final String cookies = includeCookies ? http.requestCookies(host, jar) : '';
     return {
       // A Cloudflare clearance is bound to the user agent that earned it.
       'User-Agent': http.cloudflare.clearanceUserAgent(host) ?? config.userAgent,
-      if (_isOfficialMode) ...{
+      if (_isOfficialMode && !guest) ...{
         'X-Hdrezka-Android-App': '1',
         'X-Hdrezka-Android-App-Version': '2.2.1',
       },
-      if (includeCookies && mainJar.header(host).isNotEmpty) 'Cookie': mainJar.header(host),
+      if (cookies.isNotEmpty) 'Cookie': cookies,
     };
   }
 
   // ------------------------------------------------------------------------- transport
 
+  bool _isGuest(CookieJar? jar) => identical(jar, guestJar);
+
+  /// Where a request made with [jar] goes.
+  String _providerOf(CookieJar? jar) => _isGuest(jar) ? guestProvider : provider;
+
   Future<String> _get(String query, {Variables params = const {}, CookieJar? jar}) =>
-      http.get(query, provider, headers(), params: params, jar: jar);
+      http.get(query, _providerOf(jar), _headers(jar ?? mainJar), params: params, jar: jar);
 
   Future<String> _post(String query, Variables form, {CookieJar? jar}) => http.postFormData(
         '$query/?t=${DateTime.now().millisecondsSinceEpoch}',
-        provider,
-        headers(),
+        _providerOf(jar),
+        _headers(jar ?? mainJar),
         form,
         jar: jar,
       );
@@ -242,7 +263,12 @@ class RezkaApi {
 
   /// Checks that a provider URL answers. The deadline stands aside while a Cloudflare
   /// challenge is being worked: the user may be busy with a checkbox.
-  Future<void> validateUrl(String url) async {
+  Future<void> validateUrl(String url) => _validateUrl(url, mainJar);
+
+  /// Checks that videos can be requested without an account.
+  Future<void> validateGuest() => _validateUrl(guestProvider, guestJar);
+
+  Future<void> _validateUrl(String url, CookieJar jar) async {
     final CancelToken cancel = CancelToken();
     bool wasSolving = false;
     final Timer timer = Timer.periodic(_validateTimeout, (_) {
@@ -254,7 +280,7 @@ class RezkaApi {
       cancel.cancel();
     });
     try {
-      await http.get(url, '', headers(), cancelToken: cancel);
+      await http.get(url, '', _headers(jar), jar: jar, cancelToken: cancel);
     } catch (_) {
       throw HttpException(t('Invalid URL'));
     } finally {
@@ -271,7 +297,7 @@ class RezkaApi {
   }
 
   /// A text file the site serves next to a video (the storyboard).
-  Future<String> getFile(String url) => _get(url);
+  Future<String> getFile(String url) => _get(url, jar: _guestJar);
 
   List<FilmStream> modifyCDN(List<FilmStream> streams) {
     if (config.autoCdn) return streams;
@@ -287,9 +313,18 @@ class RezkaApi {
 
   bool get isSecondarySignedIn => _hasSession(secondaryJar);
 
-  /// The jar for requests that may be made as the second account (film page and its
-  /// streams); null (the main account) when it is not signed in.
-  CookieJar? get _secondaryJarIfSignedIn => isSecondarySignedIn ? secondaryJar : null;
+  /// The official mirror turns away who is not signed in, so a guest goes to the provider
+  /// picked for the unofficial mode.
+  String get guestProvider => configuredProvider;
+
+  CookieJar? get _guestJar => videosWithoutAccount() ? guestJar : null;
+
+  /// The jar for requests that may be made as somebody else (film page and its streams): a
+  /// guest or the second account; null for the main account.
+  CookieJar? get _videoJar => _guestJar ?? (isSecondarySignedIn ? secondaryJar : null);
+
+  /// Whether film pages are the main account's, with its bookmarks and what it watched.
+  bool get isFilmPageOwn => isSignedIn && _videoJar == null;
 
   Future<void> _requestLogin(String name, String password, {CookieJar? jar}) async {
     final Map<String, dynamic>? data = await _postJson(
@@ -315,7 +350,7 @@ class RezkaApi {
       _requestLogin(name, password, jar: secondaryJar);
 
   /// See [LumenHttp.resetBotChecks].
-  Future<void> resetBotChecks() => http.resetBotChecks(jars: [mainJar, secondaryJar]);
+  Future<void> resetBotChecks() => http.resetBotChecks(jars: [mainJar, secondaryJar, guestJar]);
 
   void logoutSecondary() => secondaryJar.reset();
 
@@ -545,11 +580,14 @@ class RezkaApi {
   }
 
   Future<Film> getFilm(String link) async {
-    // The page carries the player payload, so it is requested as the second account
-    // when there is one; bookmarks are then unknown (see getFilmBookmarks).
-    final CookieJar? jar = _secondaryJarIfSignedIn;
-    final String html = await _get(link, jar: jar);
-    final String provider = this.provider;
+    // The page carries the player payload, so it is requested as whoever the videos are;
+    // bookmarks are unknown when that is not the main account (see getFilmBookmarks).
+    final CookieJar? jar = _videoJar;
+    final String provider = _providerOf(jar);
+    final bool elsewhere = provider != this.provider;
+    String html = await _get(elsewhere ? updateUrlHost(link, provider) : link, jar: jar);
+    // Everything the page links to is opened as usual.
+    if (elsewhere) html = html.replaceAll('$provider/', '${this.provider}/');
     final bool includeBookmarks = jar == null;
     return _parse(
       () => parseFilmPage(html, link: link, provider: provider, includeBookmarks: includeBookmarks),
@@ -576,6 +614,7 @@ class RezkaApi {
     final Map<String, dynamic>? result = await _postJson(
       '/ajax/get_cdn_series',
       {'id': film.id, 'translator_id': voice.id, 'action': 'get_episodes'},
+      jar: _guestJar,
     );
     if (result == null) throw HttpException('Failed to get seasons');
     final String seasons = result['seasons']?.toString() ?? '';
@@ -583,9 +622,11 @@ class RezkaApi {
     return voice.withSeasons(await _parse(() => parseSeasonsFragment(seasons, episodes)));
   }
 
-  Future<FilmVideo> _videoFrom(Map<String, dynamic>? json) async {
+  Future<FilmVideo> _requestVideo(Variables form) async {
+    final CookieJar? jar = _videoJar;
+    final Map<String, dynamic>? json = await _postJson('/ajax/get_cdn_series', form, jar: jar);
     if (json?['success'] != true) throw HttpException(_message(json));
-    final String provider = this.provider;
+    final String provider = _providerOf(jar);
     final Map<String, dynamic> payload = json!;
     try {
       final FilmVideo video = await _parse(() => parseFilmVideo(payload, provider));
@@ -600,37 +641,28 @@ class RezkaApi {
     }
   }
 
-  Future<FilmVideo> getFilmStreamsByVoice(Film film, FilmVoice voice) async =>
-      _videoFrom(await _postJson(
-        '/ajax/get_cdn_series',
-        {
-          'id': film.id,
-          'translator_id': voice.id,
-          'is_camrip': voice.isCamrip,
-          'is_ads': voice.isAds,
-          'is_director': voice.isDirector,
-          'action': 'get_movie',
-        },
-        jar: _secondaryJarIfSignedIn,
-      ));
+  Future<FilmVideo> getFilmStreamsByVoice(Film film, FilmVoice voice) => _requestVideo({
+        'id': film.id,
+        'translator_id': voice.id,
+        'is_camrip': voice.isCamrip,
+        'is_ads': voice.isAds,
+        'is_director': voice.isDirector,
+        'action': 'get_movie',
+      });
 
   Future<FilmVideo> getFilmStreamsByEpisodeId(
     Film film,
     FilmVoice voice,
     String seasonId,
     String episodeId,
-  ) async =>
-      _videoFrom(await _postJson(
-        '/ajax/get_cdn_series',
-        {
-          'id': film.id,
-          'translator_id': voice.id,
-          'season': seasonId,
-          'episode': episodeId,
-          'action': 'get_stream',
-        },
-        jar: _secondaryJarIfSignedIn,
-      ));
+  ) =>
+      _requestVideo({
+        'id': film.id,
+        'translator_id': voice.id,
+        'season': seasonId,
+        'episode': episodeId,
+        'action': 'get_stream',
+      });
 
   /// Throws when the site was not reached. Its answer says nothing: it is
   /// `success: false` even when it saved.

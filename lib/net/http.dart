@@ -73,8 +73,8 @@ class LumenHttp {
   }
 
   /// A bot check is passed once per device and its clearance lands in the main jar;
-  /// another jar (second account) only holds a session, so it borrows the clearances.
-  String _requestCookies(String hostname, CookieJar jar) {
+  /// another jar (second account, guest) only holds a session, so it borrows the clearances.
+  String requestCookies(String hostname, CookieJar jar) {
     if (identical(jar, mainJar)) return mainJar.header(hostname);
     final CookieMap clearances = {
       for (final e in mainJar.get(hostname).entries)
@@ -98,7 +98,7 @@ class LumenHttp {
   }) async {
     final String hostname = Uri.parse(url).host;
     final CookieJar cookieJar = jar ?? mainJar;
-    final String cookie = _requestCookies(hostname, cookieJar);
+    final String cookie = requestCookies(hostname, cookieJar);
 
     final Response<String> response;
     try {

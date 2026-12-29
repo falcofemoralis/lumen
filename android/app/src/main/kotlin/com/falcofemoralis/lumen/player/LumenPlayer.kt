@@ -70,6 +70,9 @@ class LumenPlayer(
   private val playerView: PlayerView
   private val autoFrameRate: AutoFrameRate
 
+  /** Null unless the setting for two subtitles is on. */
+  private var secondSubtitles: SecondSubtitles? = null
+
   /**
    * What headset buttons, the notification shade, the lock screen and the picture-in-picture
    * window control. Phones only.
@@ -166,8 +169,13 @@ class LumenPlayer(
     }
 
     playerView.subtitleView?.let { view ->
-      SubtitleStyler.apply(view, (options["subtitleStyle"] as? Map<*, *>)?.let(SubtitleStyle::fromMap))
+      (options["secondSubtitleStyle"] as? Map<*, *>)?.let { style ->
+        secondSubtitles = SecondSubtitles(player, view, dataSourceFactory) {
+          emit(mapOf("type" to "secondSubtitleError"))
+        }.also { it.setStyle(style) }
+      }
     }
+    setSubtitleStyle(options["subtitleStyle"] as? Map<*, *>)
 
     contentFrame().addView(
       playerView,
@@ -273,6 +281,7 @@ class LumenPlayer(
 
     autoFrameRate.onSourceChanged()
     applySubtitle()
+    setSecondSubtitle(args["secondSubtitleUrl"] as? String)
     emitProgress()
   }
 
@@ -340,10 +349,21 @@ class LumenPlayer(
     subtitleLabel = label
     subtitleLanguage = language
     applySubtitle()
+    secondSubtitles?.onMainChanged()
   }
 
   fun setSubtitleStyle(style: Map<*, *>?) {
-    playerView.subtitleView?.let { SubtitleStyler.apply(it, style?.let(SubtitleStyle::fromMap)) }
+    val resolved = style?.let(SubtitleStyle::fromMap)
+    playerView.subtitleView?.let { SubtitleStyler.apply(it, resolved) }
+    secondSubtitles?.setMainStyle(resolved)
+  }
+
+  fun setSecondSubtitle(url: String?) {
+    secondSubtitles?.load(url)
+  }
+
+  fun setSecondSubtitleStyle(style: Map<*, *>?) {
+    if (style != null) secondSubtitles?.setStyle(style)
   }
 
   fun setAutoFrameRate(enabled: Boolean) {
@@ -364,6 +384,7 @@ class LumenPlayer(
     handler.removeCallbacks(progressTick)
     autoFrameRate.release()
     loudness.release()
+    secondSubtitles?.release()
     session?.let {
       PlaybackService.hide(activity)
       it.release()

@@ -117,8 +117,14 @@ class NativePlayer {
   final StreamController<PlayerError> _errors = StreamController.broadcast();
   Stream<PlayerError> get errors => _errors.stream;
 
+  final StreamController<void> _secondSubtitleErrors = StreamController.broadcast();
+
+  /// The file of the second subtitle did not load.
+  Stream<void> get secondSubtitleErrors => _secondSubtitleErrors.stream;
+
   bool _disposed = false;
 
+  /// [secondSubtitleStyle] is what allows a second subtitle beside the usual one.
   Future<void> create({
     required Map<String, String> headers,
     required String quality,
@@ -126,6 +132,7 @@ class NativePlayer {
     int backBufferSeconds = 0,
     String resizeMode = 'contain',
     Map<String, Object?>? subtitleStyle,
+    Map<String, Object?>? secondSubtitleStyle,
     bool autoFrameRate = false,
     String loudness = 'off',
     bool mediaSession = false,
@@ -139,6 +146,7 @@ class NativePlayer {
         'backBufferSeconds': backBufferSeconds,
         'resizeMode': resizeMode,
         'subtitleStyle': subtitleStyle,
+        'secondSubtitleStyle': secondSubtitleStyle,
         'autoFrameRate': autoFrameRate,
         'loudness': loudness,
         'mediaSession': mediaSession,
@@ -147,7 +155,7 @@ class NativePlayer {
       });
 
   /// Replaces what is playing and starts it at [start]. The subtitle to show is named by
-  /// its label (language as a fallback), null for none. [title], [subtitle] and [artwork], a url,
+  /// its label (language as a fallback), null for none; the second one, by the url of its file. [title], [subtitle] and [artwork], a url,
   /// are for the notification shade.
   Future<void> setSource({
     required String url,
@@ -155,6 +163,7 @@ class NativePlayer {
     List<PlayerSubtitle> subtitles = const [],
     String? subtitleLabel,
     String? subtitleLanguage,
+    String? secondSubtitleUrl,
     String? title,
     String? subtitle,
     String? artwork,
@@ -167,6 +176,7 @@ class NativePlayer {
       'subtitles': [for (final s in subtitles) s.toMap()],
       'subtitleLabel': subtitleLabel,
       'subtitleLanguage': subtitleLanguage,
+      'secondSubtitleUrl': secondSubtitleUrl,
       'title': title,
       'subtitle': subtitle,
       'artwork': artwork,
@@ -199,6 +209,11 @@ class NativePlayer {
   Future<void> setSubtitleStyle(Map<String, Object?>? style) =>
       _invoke('setSubtitleStyle', {'style': style});
 
+  Future<void> setSecondSubtitle(String? url) => _invoke('setSecondSubtitle', {'url': url});
+
+  Future<void> setSecondSubtitleStyle(Map<String, Object?> style) =>
+      _invoke('setSecondSubtitleStyle', {'style': style});
+
   Future<void> setAutoFrameRate(bool enabled) => _invoke('setAutoFrameRate', {'enabled': enabled});
 
   Future<Map<Object?, Object?>?> autoFrameRateStatus() =>
@@ -219,6 +234,7 @@ class NativePlayer {
     await _events.cancel();
     await released;
     await _errors.close();
+    await _secondSubtitleErrors.close();
     status.dispose();
     progress.dispose();
     videoSize.dispose();
@@ -254,6 +270,8 @@ class NativePlayer {
           (event['width'] as num).toDouble(),
           (event['height'] as num).toDouble(),
         );
+      case 'secondSubtitleError':
+        _secondSubtitleErrors.add(null);
       case 'error':
         _errors.add(PlayerError(event['code'] as String? ?? 'ERROR', event['message'] as String?));
     }

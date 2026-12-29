@@ -2,12 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumen/api/models.dart';
+import 'package:lumen/api/rezka/rezka_api.dart';
 import 'package:lumen/core/backup.dart';
 import 'package:lumen/core/config.dart';
 import 'package:lumen/integrations/app_update.dart';
 import 'package:lumen/integrations/background.dart';
 import 'package:lumen/integrations/deep_links.dart';
 import 'package:lumen/integrations/tv_channels.dart';
+import 'package:lumen/net/site_images.dart';
 
 const String film = '/series/drama/91597-delo-dazhe-ne-v-izmene-2026.html';
 
@@ -19,6 +21,11 @@ FilmCard card(String id, {String link = film, String subtitle = '2023 - ..., С�
       title: 'Film $id',
       subtitle: subtitle,
     );
+
+class _NoApi implements RezkaApi {
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   test('links: films from the app and the site', () {
@@ -53,14 +60,15 @@ void main() {
   });
 
   test('home screen cards and search rows', () {
+    final SiteImages images = SiteImages(api: _NoApi(), isFromMirror: () => false);
     final List<Map<String, Object?>> programs =
-        TvChannels.programsOf([card('1'), card('1'), card('2', link: ''), for (int i = 10; i < 99; i++) card('$i')]);
+        TvChannels.programsOf([card('1'), card('1'), card('2', link: ''), for (int i = 10; i < 99; i++) card('$i')], images);
     expect(programs.length, 50);
     expect(programs.map((p) => p['id']).toSet().length, 50);
     expect(programs.first['series'], true);
     expect(programs.first['poster'], isNull);
 
-    final List<Map<String, Object?>> rows = searchRowsOf([card('1'), card('2', subtitle: 'США')]);
+    final List<Map<String, Object?>> rows = searchRowsOf([card('1'), card('2', subtitle: 'США')], images);
     expect(rows.map((r) => r['year']), [2023, null]);
   });
 
