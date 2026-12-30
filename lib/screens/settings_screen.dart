@@ -855,9 +855,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             LucideIcons.dock,
             subtitle: t('Toggle stop play show interface on button TV.'),
             enabled: config.flag('playerStopPlayOnButtonTV')),
-        _flag('playerTrackKeysEpisodesTV', t('Next and Previous switch episodes'), LucideIcons.skipForward,
-            subtitle: t('These buttons of the remote go to another episode of a series instead of winding.')),
       ],
+      _flag('playerTrackKeysEpisodesTV', t('Next and Previous switch episodes'), LucideIcons.skipForward,
+          subtitle: isTV
+              ? t('These buttons of the remote go to another episode of a series instead of winding.')
+              : t('In the notification shade, on the lock screen and on headphones, these buttons go to another episode of a series.')),
       _flag('playerShowBufferTime', t('Show buffer time'), LucideIcons.loaderCircle,
           subtitle: t('Toggle buffer time display.')),
       _flag('playerShowEndTime', t('Show end time'), LucideIcons.moveRight,

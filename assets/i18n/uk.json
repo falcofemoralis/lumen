@@ -539,5 +539,6 @@
   "Listening…": "Слухаю…",
   "Could not make out what was said. Try again.": "Не вдалося розпізнати мовлення. Спробуйте ще раз.",
   "Next and Previous switch episodes": "Кнопки Next і Previous перемикають серії",
-  "These buttons of the remote go to another episode of a series instead of winding.": "У серіалах ці кнопки пульта переходять до іншої серії, а не перемотують."
+  "These buttons of the remote go to another episode of a series instead of winding.": "У серіалах ці кнопки пульта переходять до іншої серії, а не перемотують.",
+  "In the notification shade, on the lock screen and on headphones, these buttons go to another episode of a series.": "У шторці сповіщень, на екрані блокування та на навушниках ці кнопки переходять до іншої серії серіалу."
 }

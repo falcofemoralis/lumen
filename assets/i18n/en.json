@@ -539,5 +539,6 @@
   "Listening…": "Listening…",
   "Could not make out what was said. Try again.": "Could not make out what was said. Try again.",
   "Next and Previous switch episodes": "Next and Previous switch episodes",
-  "These buttons of the remote go to another episode of a series instead of winding.": "These buttons of the remote go to another episode of a series instead of winding."
+  "These buttons of the remote go to another episode of a series instead of winding.": "These buttons of the remote go to another episode of a series instead of winding.",
+  "In the notification shade, on the lock screen and on headphones, these buttons go to another episode of a series.": "In the notification shade, on the lock screen and on headphones, these buttons go to another episode of a series."
 }

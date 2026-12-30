@@ -32,6 +32,9 @@ void main() {
   const int duration = 1000000;
 
   late List<(String, Object?)> calls;
+
+  /// What the player was created with.
+  late Map<Object?, Object?> options;
   late MockStreamHandlerEventSink sink;
 
   Iterable<Object?> seeks() => calls.where((c) => c.$1 == 'seekTo').map((c) => c.$2);
@@ -45,7 +48,12 @@ void main() {
       )
       .every((w) => w.opacity == 1);
 
-  Future<Offset> pump(WidgetTester tester, {bool switches = false, FilmVoice? voice}) async {
+  Future<void> start(
+    WidgetTester tester, {
+    bool switches = false,
+    FilmVoice? voice,
+    bool isTV = true,
+  }) async {
     final MemoryStorage storage = MemoryStorage();
     if (switches) storage.config.save(DeviceConfig.storageKey, {'playerTrackKeysEpisodesTV': true});
     tester.view.devicePixelRatio = 1;
@@ -55,6 +63,7 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel('lumen/player'), (call) async {
       calls.add((call.method, (call.arguments as Map?)?.values.first));
+      if (call.method == 'create') options = call.arguments as Map<Object?, Object?>;
       return null;
     });
     messenger.setMockStreamHandler(
@@ -68,7 +77,7 @@ void main() {
       overrides: [
         storageProvider.overrideWithValue(storage),
         deviceProvider.overrideWithValue(testDevice),
-        isTvProvider.overrideWithValue(true),
+        isTvProvider.overrideWithValue(isTV),
         apiProvider.overrideWithValue(_Api()),
       ],
       child: MaterialApp(
@@ -85,6 +94,10 @@ void main() {
       ..success({'type': 'state', 'state': 'ready', 'isPlaying': true, 'playWhenReady': true})
       ..success({'type': 'progress', 'position': 60000, 'buffered': 90000, 'duration': duration});
     await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  Future<Offset> pump(WidgetTester tester, {bool switches = false, FilmVoice? voice}) async {
+    await start(tester, switches: switches, voice: voice);
     calls.clear();
 
     // The bar is right above the lower row of buttons.
@@ -205,6 +218,27 @@ void main() {
     await settle(tester);
     expect(seeks(), [50000]);
   });
+
+  for (final bool switches in [false, true]) {
+    testWidgets('the media session of a phone asks for episodes: $switches', (tester) async {
+      const FilmVideo video = FilmVideo(streams: [FilmStream(url: '/2.mp4', quality: '720p')]);
+      final FilmVoice voice = testVoice('56', '1', '1').copyWith(seasons: const [
+        Season(seasonId: '1', name: '1', episodes: [
+          Episode(episodeId: '1', name: '1', video: video),
+          Episode(episodeId: '2', name: '2', video: video),
+        ]),
+      ]);
+      await start(tester, switches: switches, voice: voice, isTV: false);
+      expect(options['mediaSession'], isTrue);
+      expect(options['episodeKeys'], switches);
+      if (!switches) return;
+
+      calls.clear();
+      sink.success({'type': 'episode', 'direction': 1});
+      await settle(tester);
+      expect(calls.where((c) => c.$1 == 'setSource').map((c) => '${c.$2}'), [endsWith('/2.mp4')]);
+    });
+  }
 
   testWidgets('the delete key of a remote goes to the beginning', (tester) async {
     await pump(tester);

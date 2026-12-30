@@ -158,6 +158,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   StreamSubscription<PlayerError>? _errors;
   StreamSubscription<void>? _secondSubtitleErrors;
+  StreamSubscription<int>? _episodeRequests;
   late final AppLifecycleListener _lifecycle;
 
   RezkaApi get _api => ref.read(apiProvider);
@@ -188,6 +189,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _player.status.addListener(_onStatus);
     _player.progress.addListener(_onProgress);
     _errors = _player.errors.listen(_onError);
+    _episodeRequests = _player.episodeRequests.listen(_newEpisode);
     _secondSubtitleErrors = _player.secondSubtitleErrors.listen((_) {
       setState(() => _secondSubtitle = null);
       Messages.show(t('The second subtitles failed to load'));
@@ -218,6 +220,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _lifecycle.dispose();
     _errors?.cancel();
     _secondSubtitleErrors?.cancel();
+    _episodeRequests?.cancel();
     _player.status.removeListener(_onStatus);
     _player.progress.removeListener(_onProgress);
     _player.dispose();
@@ -306,6 +309,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       autoFrameRate: _afrAvailable && config.flag('playerAutoFrameRate'),
       loudness: _loudnessStrength,
       mediaSession: !_isTV,
+      episodeKeys: _trackKeysSwitch,
       backwardSeconds: config.integer('playerBackwardRewindSeconds'),
       forwardSeconds: config.integer('playerRewindSeconds'),
     );
