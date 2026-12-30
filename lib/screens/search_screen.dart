@@ -74,6 +74,7 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    if (_listening) cancelSpeech();
     _text.dispose();
     _inputNode.dispose();
     _micNode.dispose();
@@ -99,6 +100,7 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _onChanged(String text) {
     _debounce?.cancel();
+    _stopListening();
     setState(() {
       // editing the text drops the results shown for the previous query
       _query = '';
@@ -123,6 +125,7 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
     final String query = raw.trim();
     if (query.isEmpty) return;
     _debounce?.cancel();
+    _stopListening();
     if (_text.text != query) _text.text = query;
     // The results are under the keyboard.
     if (!ref.read(isTvProvider)) _inputNode.unfocus();
@@ -138,19 +141,41 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
     _apply(query);
   }
 
+  /// Something else is being searched for: what is said does not matter any more.
+  void _stopListening() {
+    if (!_listening) return;
+    setState(() => _listening = false);
+    cancelSpeech();
+  }
+
+  /// The words appear in the field as they are heard. Pressed again, it searches for those.
   Future<void> _listen() async {
-    if (_listening) return;
-    setState(() => _listening = true);
+    if (_listening) return stopSpeech();
+    final String before = _text.text;
+    _debounce?.cancel();
+    if (!ref.read(isTvProvider)) _inputNode.unfocus();
+    setState(() {
+      _listening = true;
+      _text.clear();
+    });
+    String? said;
     try {
-      final String? said = await recognizeSpeech();
-      if (said != null && mounted) _apply(said);
+      said = await recognizeSpeech(onWords: (words) {
+        if (mounted && _listening) setState(() => _text.text = words);
+      });
     } on SpeechUnavailable {
       Messages.show(t('Not available'));
+    } on SpeechFailed {
+      Messages.show(t('Could not make out what was said. Try again.'));
     } catch (error) {
       Messages.error(error);
-    } finally {
-      if (mounted) setState(() => _listening = false);
     }
+    if (!mounted || !_listening) return;
+    setState(() {
+      _listening = false;
+      if (said == null) _text.text = before;
+    });
+    if (said != null) _apply(said);
   }
 
   Future<void> _removeFromHistory(String suggestion) async {
@@ -234,6 +259,7 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 Expanded(
                   child: _PhoneSearchField(
+                    hint: t(_listening ? 'Listening…' : 'Search'),
                     controller: _text,
                     focusNode: _inputNode,
                     onTap: _onFieldTap,
@@ -336,7 +362,7 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
                     controller: _text,
                     focusNode: _inputNode,
                     autofocus: true,
-                    placeholder: t('Search'),
+                    placeholder: t(_listening ? 'Listening…' : 'Search'),
                     onChanged: _onChanged,
                     onSubmitted: _apply,
                   ),
@@ -375,6 +401,7 @@ class SearchScreenState extends ConsumerState<SearchScreen> {
 
 class _PhoneSearchField extends StatelessWidget {
   const _PhoneSearchField({
+    required this.hint,
     required this.controller,
     required this.focusNode,
     required this.onTap,
@@ -383,6 +410,7 @@ class _PhoneSearchField extends StatelessWidget {
     required this.onClear,
   });
 
+  final String hint;
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onTap;
@@ -414,7 +442,7 @@ class _PhoneSearchField extends StatelessWidget {
               style: TextStyle(fontSize: 14, color: AppColors.text),
               cursorColor: AppColors.secondary,
               decoration: InputDecoration.collapsed(
-                hintText: t('Search'),
+                hintText: hint,
                 hintStyle: TextStyle(fontSize: 14, color: AppColors.textSecondary),
               ),
             ),

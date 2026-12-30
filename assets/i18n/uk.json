@@ -535,5 +535,7 @@
   "Pick a working provider first: {{provider}} does not answer": "Спочатку вкажіть робоче дзеркало: {{provider}} не відповідає",
   "Compatibility mode": "Режим сумісності",
   "Draws the interface the old way. Turn it on if pictures are missing or look wrong.": "Малює інтерфейс попереднім способом. Увімкніть, якщо картинок не видно або вони відображаються неправильно.",
-  "The app will restart.": "Додаток перезапуститься."
+  "The app will restart.": "Додаток перезапуститься.",
+  "Listening…": "Слухаю…",
+  "Could not make out what was said. Try again.": "Не вдалося розпізнати мовлення. Спробуйте ще раз."
 }

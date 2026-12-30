@@ -535,5 +535,7 @@
   "Pick a working provider first: {{provider}} does not answer": "Elige antes otro proveedor: {{provider}} no responde",
   "Compatibility mode": "Modo de compatibilidad",
   "Draws the interface the old way. Turn it on if pictures are missing or look wrong.": "Dibuja la interfaz como antes. Actívalo si las imágenes no aparecen o se ven mal.",
-  "The app will restart.": "La aplicación se reiniciará."
+  "The app will restart.": "La aplicación se reiniciará.",
+  "Listening…": "Escuchando…",
+  "Could not make out what was said. Try again.": "No se ha podido entender. Inténtalo de nuevo."
 }

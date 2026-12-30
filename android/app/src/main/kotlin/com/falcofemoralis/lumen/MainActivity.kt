@@ -109,6 +109,7 @@ class MainActivity : FlutterActivity() {
 
   override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
     if (downloads?.onRequestPermissionsResult(requestCode) == true) return
+    if (speech?.onRequestPermissionsResult(requestCode, grantResults) == true) return
     super.onRequestPermissionsResult(requestCode, permissions, grantResults)
   }
 
@@ -116,11 +117,14 @@ class MainActivity : FlutterActivity() {
     super.onStop()
     Renderer.onSettled(this)
     documents?.onStop()
+    speech?.onStop()
   }
 
   override fun onDestroy() {
     player?.dispose()
     player = null
+    speech?.dispose()
+    speech = null
     network?.dispose()
     network = null
     downloads?.dispose()
