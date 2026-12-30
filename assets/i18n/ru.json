@@ -532,5 +532,13 @@
   "Videos are requested as if you were not logged in, everything else stays with your account. Useful if it plays nothing without premium.": "Видео запрашиваются так, будто вы не вошли в аккаунт, всё остальное остаётся за ним. Полезно, если без премиума он ничего не показывает.",
   "In the official mode they are taken from the provider above.": "В официальном режиме они берутся с зеркала, указанного выше.",
   "Not used while videos are requested without an account.": "Не используется, пока видео запрашиваются без аккаунта.",
-  "Pick a working provider first: {{provider}} does not answer": "Сначала укажите рабочее зеркало: {{provider}} не отвечает"
+  "Pick a working provider first: {{provider}} does not answer": "Сначала укажите рабочее зеркало: {{provider}} не отвечает",
+  "Compatibility mode": "Режим совместимости",
+  "Draws the interface the old way. Turn it on if pictures are missing or look wrong.": "Рисует интерфейс прежним способом. Включите, если картинки не видны или отображаются неправильно.",
+  "The app will restart.": "Приложение перезапустится.",
+  "Listening…": "Слушаю…",
+  "Could not make out what was said. Try again.": "Не удалось распознать речь. Попробуйте ещё раз.",
+  "Next and Previous switch episodes": "Кнопки Next и Previous переключают серии",
+  "These buttons of the remote go to another episode of a series instead of winding.": "В сериалах эти кнопки пульта переходят к другой серии, а не перематывают.",
+  "In the notification shade, on the lock screen and on headphones, these buttons go to another episode of a series.": "В шторке уведомлений, на экране блокировки и на наушниках эти кнопки переходят к другой серии сериала."
 }

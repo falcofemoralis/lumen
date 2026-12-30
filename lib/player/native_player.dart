@@ -122,9 +122,15 @@ class NativePlayer {
   /// The file of the second subtitle did not load.
   Stream<void> get secondSubtitleErrors => _secondSubtitleErrors.stream;
 
+  final StreamController<int> _episodes = StreamController.broadcast();
+
+  /// Next (1) or Previous (-1) of the shade, the lock screen or a headset, see [create].
+  Stream<int> get episodeRequests => _episodes.stream;
+
   bool _disposed = false;
 
-  /// [secondSubtitleStyle] is what allows a second subtitle beside the usual one.
+  /// [secondSubtitleStyle] is what allows a second subtitle beside the usual one,
+  /// [episodeKeys] what has the media session ask for episodes (see [episodeRequests]).
   Future<void> create({
     required Map<String, String> headers,
     required String quality,
@@ -136,6 +142,7 @@ class NativePlayer {
     bool autoFrameRate = false,
     String loudness = 'off',
     bool mediaSession = false,
+    bool episodeKeys = false,
     int backwardSeconds = 10,
     int forwardSeconds = 10,
   }) =>
@@ -150,6 +157,7 @@ class NativePlayer {
         'autoFrameRate': autoFrameRate,
         'loudness': loudness,
         'mediaSession': mediaSession,
+        'episodeKeys': episodeKeys,
         'backwardSeconds': backwardSeconds,
         'forwardSeconds': forwardSeconds,
       });
@@ -235,6 +243,7 @@ class NativePlayer {
     await released;
     await _errors.close();
     await _secondSubtitleErrors.close();
+    await _episodes.close();
     status.dispose();
     progress.dispose();
     videoSize.dispose();
@@ -272,6 +281,8 @@ class NativePlayer {
         );
       case 'secondSubtitleError':
         _secondSubtitleErrors.add(null);
+      case 'episode':
+        _episodes.add((event['direction'] as num).toInt());
       case 'error':
         _errors.add(PlayerError(event['code'] as String? ?? 'ERROR', event['message'] as String?));
     }

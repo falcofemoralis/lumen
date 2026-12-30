@@ -59,12 +59,15 @@ class TvButton extends StatelessWidget {
               // An empty label makes an icon-only button.
               if (icon != null && label.isNotEmpty) const SizedBox(width: 8),
               if (label.isNotEmpty)
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: foreground,
+                // On two lines when it is wider than the room there is.
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: foreground,
+                    ),
                   ),
                 ),
             ],

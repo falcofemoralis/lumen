@@ -277,9 +277,7 @@ class _ValueDialogState extends State<_ValueDialog> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _confirmNode.requestFocus(),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            spacing: 12,
+          DialogButtons(
             children: [
               if (widget.presets.isNotEmpty)
                 TvButton(

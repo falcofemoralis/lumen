@@ -32,6 +32,9 @@ void main() {
   const int duration = 1000000;
 
   late List<(String, Object?)> calls;
+
+  /// What the player was created with.
+  late Map<Object?, Object?> options;
   late MockStreamHandlerEventSink sink;
 
   Iterable<Object?> seeks() => calls.where((c) => c.$1 == 'seekTo').map((c) => c.$2);
@@ -45,7 +48,14 @@ void main() {
       )
       .every((w) => w.opacity == 1);
 
-  Future<Offset> pump(WidgetTester tester) async {
+  Future<void> start(
+    WidgetTester tester, {
+    bool switches = false,
+    FilmVoice? voice,
+    bool isTV = true,
+  }) async {
+    final MemoryStorage storage = MemoryStorage();
+    if (switches) storage.config.save(DeviceConfig.storageKey, {'playerTrackKeysEpisodesTV': true});
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(960, 540);
     addTearDown(tester.view.reset);
@@ -53,6 +63,7 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel('lumen/player'), (call) async {
       calls.add((call.method, (call.arguments as Map?)?.values.first));
+      if (call.method == 'create') options = call.arguments as Map<Object?, Object?>;
       return null;
     });
     messenger.setMockStreamHandler(
@@ -64,16 +75,16 @@ void main() {
 
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        storageProvider.overrideWithValue(MemoryStorage()),
+        storageProvider.overrideWithValue(storage),
         deviceProvider.overrideWithValue(testDevice),
-        isTvProvider.overrideWithValue(true),
+        isTvProvider.overrideWithValue(isTV),
         apiProvider.overrideWithValue(_Api()),
       ],
       child: MaterialApp(
         home: PlayerScreen(
           film: testFilm('1'),
           video: const FilmVideo(streams: [FilmStream(url: '/film.mp4', quality: '720p')]),
-          voice: testVoice('56', '1', '2'),
+          voice: voice ?? testVoice('56', '1', '2'),
           isOffline: true,
         ),
       ),
@@ -83,6 +94,10 @@ void main() {
       ..success({'type': 'state', 'state': 'ready', 'isPlaying': true, 'playWhenReady': true})
       ..success({'type': 'progress', 'position': 60000, 'buffered': 90000, 'duration': duration});
     await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  Future<Offset> pump(WidgetTester tester, {bool switches = false, FilmVoice? voice}) async {
+    await start(tester, switches: switches, voice: voice);
     calls.clear();
 
     // The bar is right above the lower row of buttons.
@@ -176,6 +191,52 @@ void main() {
       final int moved = (seeks().single! as int) - (60000 + step);
       expect(moved.sign, step.sign);
       expect(moved.abs(), greaterThan(10000));
+    });
+  }
+
+  testWidgets('Next and Previous switch the episode when the settings say so', (tester) async {
+    // The first episode of one: there is nowhere to go, which it says instead of winding.
+    final FilmVoice voice = testVoice('56', '1', '1').copyWith(seasons: const [
+      Season(seasonId: '1', name: '1', episodes: [Episode(episodeId: '1', name: '1')]),
+    ]);
+    final List<Object?> toasts = [];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('lumen/toast'),
+      (call) async => toasts.add(call.arguments),
+    );
+    await pump(tester, switches: true, voice: voice);
+    for (final key in [LogicalKeyboardKey.mediaTrackNext, LogicalKeyboardKey.mediaTrackPrevious]) {
+      toasts.clear();
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+      expect('$toasts', contains('No more episodes available'));
+    }
+    expect(seeks(), isEmpty);
+
+    // The keys made for winding still do.
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaRewind);
+    await settle(tester);
+    expect(seeks(), [50000]);
+  });
+
+  for (final bool switches in [false, true]) {
+    testWidgets('the media session of a phone asks for episodes: $switches', (tester) async {
+      const FilmVideo video = FilmVideo(streams: [FilmStream(url: '/2.mp4', quality: '720p')]);
+      final FilmVoice voice = testVoice('56', '1', '1').copyWith(seasons: const [
+        Season(seasonId: '1', name: '1', episodes: [
+          Episode(episodeId: '1', name: '1', video: video),
+          Episode(episodeId: '2', name: '2', video: video),
+        ]),
+      ]);
+      await start(tester, switches: switches, voice: voice, isTV: false);
+      expect(options['mediaSession'], isTrue);
+      expect(options['episodeKeys'], switches);
+      if (!switches) return;
+
+      calls.clear();
+      sink.success({'type': 'episode', 'direction': 1});
+      await settle(tester);
+      expect(calls.where((c) => c.$1 == 'setSource').map((c) => '${c.$2}'), [endsWith('/2.mp4')]);
     });
   }
 

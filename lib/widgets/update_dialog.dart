@@ -141,8 +141,8 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
           TvFocusRegion(
             debugLabel: 'update-actions',
             onEdge: _scrollBy,
-            child: Row(
-              spacing: 12,
+            child: DialogButtons(
+              alignment: WrapAlignment.start,
               children: [
                 TvButton(
                   label: !_busy ? t('Update') : '${_percent ?? 0}%',

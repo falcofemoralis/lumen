@@ -153,7 +153,16 @@ class LumenPlayer(
       .setWakeMode(if (hasSession) C.WAKE_MODE_NETWORK else C.WAKE_MODE_NONE)
       .build()
 
-    session = if (hasSession) createSession(backwardSeconds, forwardSeconds) else null
+    session = if (hasSession) {
+      val controlled = if (options["episodeKeys"] == true) {
+        EpisodeKeys(player) { direction -> emit(mapOf("type" to "episode", "direction" to direction)) }
+      } else {
+        player
+      }
+      createSession(controlled, backwardSeconds, forwardSeconds)
+    } else {
+      null
+    }
     session?.let { PlaybackService.show(activity, it) }
 
     playerView = PlayerView(activity).apply {
@@ -198,8 +207,8 @@ class LumenPlayer(
     handler.post(progressTick)
   }
 
-  private fun createSession(backwardSeconds: Int, forwardSeconds: Int): MediaSession {
-    val builder = MediaSession.Builder(activity, player)
+  private fun createSession(controlled: Player, backwardSeconds: Int, forwardSeconds: Int): MediaSession {
+    val builder = MediaSession.Builder(activity, controlled)
       .setMediaButtonPreferences(
         listOf(
           CommandButton.Builder(

@@ -138,7 +138,8 @@ object BackgroundDart {
   private fun startHeadless(context: Context): Host {
     val loader = FlutterInjector.instance().flutterLoader()
     loader.startInitialization(context)
-    loader.ensureInitializationComplete(context, null)
+    // The app may be opened in this process later, and the renderer is picked here.
+    loader.ensureInitializationComplete(context, Renderer.engineFlags(context).toTypedArray())
     val engine = FlutterEngine(context)
     val messenger = engine.dartExecutor.binaryMessenger
     TvChannelsChannel.register(messenger, context, null)

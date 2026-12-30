@@ -532,5 +532,13 @@
   "Videos are requested as if you were not logged in, everything else stays with your account. Useful if it plays nothing without premium.": "Los vídeos se solicitan como si no hubieras iniciado sesión; todo lo demás sigue con tu cuenta. Útil si sin premium no reproduce nada.",
   "In the official mode they are taken from the provider above.": "En el modo oficial se toman del proveedor indicado arriba.",
   "Not used while videos are requested without an account.": "No se usa mientras los vídeos se solicitan sin cuenta.",
-  "Pick a working provider first: {{provider}} does not answer": "Elige antes otro proveedor: {{provider}} no responde"
+  "Pick a working provider first: {{provider}} does not answer": "Elige antes otro proveedor: {{provider}} no responde",
+  "Compatibility mode": "Modo de compatibilidad",
+  "Draws the interface the old way. Turn it on if pictures are missing or look wrong.": "Dibuja la interfaz como antes. Actívalo si las imágenes no aparecen o se ven mal.",
+  "The app will restart.": "La aplicación se reiniciará.",
+  "Listening…": "Escuchando…",
+  "Could not make out what was said. Try again.": "No se ha podido entender. Inténtalo de nuevo.",
+  "Next and Previous switch episodes": "Next y Previous cambian de episodio",
+  "These buttons of the remote go to another episode of a series instead of winding.": "En las series, estos botones del mando pasan a otro episodio en lugar de avanzar o retroceder.",
+  "In the notification shade, on the lock screen and on headphones, these buttons go to another episode of a series.": "En el panel de notificaciones, la pantalla de bloqueo y los auriculares, estos botones pasan a otro episodio de la serie."
 }

@@ -665,18 +665,49 @@ FilmCard parseFilmCardPage(String html, String link) {
   );
 }
 
+const String _bookmarkCategory = '.b-favorites_content__cats_list_item';
+
+/// The category whose films a bookmarks page lists. Not always the one asked for: the site
+/// opens another one in place of an empty one.
+String? _openBookmarkCategory(Element root) {
+  for (final Element el in root.querySelectorAll(_bookmarkCategory)) {
+    if (el.querySelector('.b-favorites_content__cats_list_link.active') != null) {
+      return _attr(el, 'data-cat_id');
+    }
+  }
+  return null;
+}
+
+bool _isEmptyCategory(Element category) =>
+    _text(category.querySelector('.num-holder b')).trim() == '0';
+
+/// The categories. Those whose films the page tells have them: the open one and the empty ones.
 List<Bookmark> parseBookmarksPage(String html) {
   final Element root = parseContent(html);
+  final String? open = _openBookmarkCategory(root);
   final List<Bookmark> bookmarks = [];
-  for (final Element el in root.querySelectorAll('.b-favorites_content__cats_list_item')) {
+  for (final Element el in root.querySelectorAll(_bookmarkCategory)) {
     final String? id = _attr(el, 'data-cat_id');
     final String title = _text(el.querySelector('.name')).trim();
     if (id == null || title.isEmpty) continue;
-    bookmarks.add(
-      Bookmark(id: id, title: title, filmList: bookmarks.isEmpty ? parseFilmsListRoot(root) : null),
-    );
+    final FilmList? films = _isEmptyCategory(el)
+        ? FilmList.empty
+        : id == open
+        ? parseFilmsListRoot(root)
+        : null;
+    bookmarks.add(Bookmark(id: id, title: title, filmList: films));
   }
   return bookmarks;
+}
+
+/// The films of the category [id], none when the site shows those of another one instead.
+FilmList parseBookmarkedFilmsPage(String html, String id) {
+  final Element root = parseContent(html);
+  final String? open = _openBookmarkCategory(root);
+  final bool empty = root
+      .querySelectorAll(_bookmarkCategory)
+      .any((el) => _attr(el, 'data-cat_id') == id && _isEmptyCategory(el));
+  return empty || (open != null && open != id) ? FilmList.empty : parseFilmsListRoot(root);
 }
 
 List<RecentItem> parseRecentPage(String html) {

@@ -16,16 +16,25 @@ import io.flutter.plugin.common.MethodChannel
  * change and Dart cannot tell that Back closed the keyboard. Their visibility is still
  * tracked by the system on Android 11+, which is what this reads. Older versions send
  * nothing; Dart has a fallback for them (see TvTextField).
+ *
+ * `isShown` answers what it is right now, null when that is not known.
  */
 object ImeChannel {
   fun register(messenger: BinaryMessenger, root: View) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
     val channel = MethodChannel(messenger, "lumen/ime")
+    val isKnown = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
+    fun isShown(): Boolean? =
+      if (isKnown) ViewCompat.getRootWindowInsets(root)?.isVisible(WindowInsetsCompat.Type.ime()) else null
+
+    channel.setMethodCallHandler { call, result ->
+      if (call.method == "isShown") result.success(isShown()) else result.notImplemented()
+    }
+    if (!isKnown) return
     var visible: Boolean? = null
 
     fun report() {
-      val insets = ViewCompat.getRootWindowInsets(root) ?: return
-      val now = insets.isVisible(WindowInsetsCompat.Type.ime())
+      val now = isShown() ?: return
       if (now == visible) return
       visible = now
       channel.invokeMethod("visibility", now)

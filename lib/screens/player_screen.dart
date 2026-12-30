@@ -158,6 +158,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   StreamSubscription<PlayerError>? _errors;
   StreamSubscription<void>? _secondSubtitleErrors;
+  StreamSubscription<int>? _episodeRequests;
   late final AppLifecycleListener _lifecycle;
 
   RezkaApi get _api => ref.read(apiProvider);
@@ -188,6 +189,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _player.status.addListener(_onStatus);
     _player.progress.addListener(_onProgress);
     _errors = _player.errors.listen(_onError);
+    _episodeRequests = _player.episodeRequests.listen(_newEpisode);
     _secondSubtitleErrors = _player.secondSubtitleErrors.listen((_) {
       setState(() => _secondSubtitle = null);
       Messages.show(t('The second subtitles failed to load'));
@@ -218,6 +220,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _lifecycle.dispose();
     _errors?.cancel();
     _secondSubtitleErrors?.cancel();
+    _episodeRequests?.cancel();
     _player.status.removeListener(_onStatus);
     _player.progress.removeListener(_onProgress);
     _player.dispose();
@@ -306,6 +309,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       autoFrameRate: _afrAvailable && config.flag('playerAutoFrameRate'),
       loudness: _loudnessStrength,
       mediaSession: !_isTV,
+      episodeKeys: _trackKeysSwitch,
       backwardSeconds: config.integer('playerBackwardRewindSeconds'),
       forwardSeconds: config.integer('playerRewindSeconds'),
     );
@@ -606,12 +610,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       key == LogicalKeyboardKey.gameButtonA;
 
   /// The keys of a remote that wind just as its left and right do, wherever the focus is:
-  /// the ones for tracks too, as they did in the RN app.
-  static int? _seekDirection(LogicalKeyboardKey key) => switch (key) {
-        LogicalKeyboardKey.mediaTrackPrevious || LogicalKeyboardKey.mediaRewind => -1,
-        LogicalKeyboardKey.mediaTrackNext || LogicalKeyboardKey.mediaFastForward => 1,
+  /// the ones for tracks too, as they did in the RN app, unless the settings have them switch
+  /// the episode of a series.
+  int? _seekDirection(LogicalKeyboardKey key) => switch (key) {
+        LogicalKeyboardKey.mediaRewind => -1,
+        LogicalKeyboardKey.mediaFastForward => 1,
+        LogicalKeyboardKey.mediaTrackPrevious when !_trackKeysSwitch => -1,
+        LogicalKeyboardKey.mediaTrackNext when !_trackKeysSwitch => 1,
         _ => null,
       };
+
+  bool get _trackKeysSwitch => _film.hasSeasons && _config.flag('playerTrackKeysEpisodesTV');
 
   /// A press winds by the step of the settings, a held key goes on until it is let go.
   void _onSeekKey(KeyEvent event, int direction) {

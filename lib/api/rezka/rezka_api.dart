@@ -254,6 +254,10 @@ class RezkaApi {
     }
   }
 
+  /// The site sends numbers as text at times, in groups of three digits too.
+  static num _number(Object? value) =>
+      value is num ? value : num.tryParse('$value'.replaceAll(RegExp(r'[\s\u00a0]'), '')) ?? 0;
+
   /// The answer's message; some endpoints (login) send one per form field instead.
   static String _message(Map<String, dynamic>? json) {
     final Object? message = json?['message'];
@@ -441,8 +445,16 @@ class RezkaApi {
     return _parse(() => parseBookmarksPage(html));
   }
 
-  Future<FilmList> getBookmarkedFilms(Bookmark bookmark, int page) =>
-      getFilms(page, path: '/favorites/${bookmark.id}');
+  Future<FilmList> getBookmarkedFilms(Bookmark bookmark, int page) async {
+    final String id = bookmark.id;
+    final String html;
+    try {
+      html = await _get('/favorites/$id/page/$page/');
+    } on NotFoundException {
+      return FilmList.empty;
+    }
+    return _parse(() => parseBookmarkedFilmsPage(html, id));
+  }
 
   Future<void> addBookmark(String filmId, String bookmarkId) async {
     final Map<String, dynamic>? res = await _postJson(
@@ -697,8 +709,8 @@ class RezkaApi {
     );
     if (data?['success'] != true) throw HttpException('Failed to update rating');
     return RatingResult(
-      num: (data!['num'] as num?)?.toDouble() ?? double.tryParse('${data['num']}') ?? 0,
-      votes: (data['votes'] as num?)?.toInt() ?? int.tryParse('${data['votes']}') ?? 0,
+      num: _number(data!['num']).toDouble(),
+      votes: _number(data['votes']).toInt(),
     );
   }
 
@@ -762,7 +774,7 @@ class RezkaApi {
         await _postJson('/engine/ajax/comments_like.php', {'id': commentId});
     if (data?['success'] != true) throw HttpException('Failed to like a comment');
     return LikeResult(
-      count: (data!['count'] as num?)?.toInt() ?? 0,
+      count: _number(data!['count']).toInt(),
       isPlus: data['type'] == 'plus',
     );
   }

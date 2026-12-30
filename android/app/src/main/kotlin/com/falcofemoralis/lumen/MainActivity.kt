@@ -43,7 +43,15 @@ class MainActivity : FlutterActivity() {
 
   override fun getTransparencyMode(): TransparencyMode = TransparencyMode.transparent
 
+  override fun getFlutterEngineFlags(): List<String> = super.getFlutterEngineFlags() + Renderer.engineFlags(this)
+
+  override fun onFlutterUiDisplayed() {
+    super.onFlutterUiDisplayed()
+    Renderer.onFirstFrame(this)
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
+    Renderer.onStarting(this)
     super.onCreate(savedInstanceState)
     // FlutterActivity clears the window background for a transparent mode; black instead,
     // so the window itself is opaque (nothing of the launcher can show through).
@@ -81,6 +89,7 @@ class MainActivity : FlutterActivity() {
     tvChannels = TvChannelsChannel.register(messenger, applicationContext, this)
     install = InstallChannel.register(messenger, this)
     documents = DocumentsChannel.register(messenger, this)
+    Renderer.register(messenger, this)
     detachBackground = BackgroundDart.attach(messenger)
   }
 
@@ -100,17 +109,22 @@ class MainActivity : FlutterActivity() {
 
   override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
     if (downloads?.onRequestPermissionsResult(requestCode) == true) return
+    if (speech?.onRequestPermissionsResult(requestCode, grantResults) == true) return
     super.onRequestPermissionsResult(requestCode, permissions, grantResults)
   }
 
   override fun onStop() {
     super.onStop()
+    Renderer.onSettled(this)
     documents?.onStop()
+    speech?.onStop()
   }
 
   override fun onDestroy() {
     player?.dispose()
     player = null
+    speech?.dispose()
+    speech = null
     network?.dispose()
     network = null
     downloads?.dispose()

@@ -16,6 +16,7 @@ import '../core/local_library.dart';
 import '../core/messages.dart';
 import '../core/ordering.dart';
 import '../core/providers.dart';
+import '../core/renderer.dart';
 import '../core/session.dart';
 import '../downloads/downloads.dart';
 import '../integrations/tv_channels.dart';
@@ -523,6 +524,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (config.isTV && ref.read(deviceProvider).isTvHardware)
         _flag('tvSearchEnabled', t('Search from the TV home screen'), LucideIcons.search,
             subtitle: t('Show films from the app in the Android TV search.')),
+      if (ref.watch(compatibleRendererProvider).value case final bool compatible)
+        _switch(
+          title: t('Compatibility mode'),
+          subtitle: t('Draws the interface the old way. Turn it on if pictures are missing or look wrong.'),
+          icon: LucideIcons.monitorCog,
+          value: compatible,
+          onChange: (value) async {
+            if (await showTvConfirm(context, title: t('Are you sure?'), message: t('The app will restart.'))) {
+              await setCompatibleRenderer(value);
+            }
+          },
+        ),
     ];
   }
 
@@ -843,6 +856,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: t('Toggle stop play show interface on button TV.'),
             enabled: config.flag('playerStopPlayOnButtonTV')),
       ],
+      _flag('playerTrackKeysEpisodesTV', t('Next and Previous switch episodes'), LucideIcons.skipForward,
+          subtitle: isTV
+              ? t('These buttons of the remote go to another episode of a series instead of winding.')
+              : t('In the notification shade, on the lock screen and on headphones, these buttons go to another episode of a series.')),
       _flag('playerShowBufferTime', t('Show buffer time'), LucideIcons.loaderCircle,
           subtitle: t('Toggle buffer time display.')),
       _flag('playerShowEndTime', t('Show end time'), LucideIcons.moveRight,

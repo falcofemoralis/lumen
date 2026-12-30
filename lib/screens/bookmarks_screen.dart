@@ -129,9 +129,9 @@ class _BookmarksState extends ConsumerState<_Bookmarks> {
   int _version = 0;
   int _generation = 0;
 
-  /// The categories page already holds the first page of the first category; it is used
-  /// once instead of being fetched again.
-  FilmList? _firstPage;
+  /// What the categories page already told of the films, by category: the first page of one of
+  /// them. Used once instead of being fetched again.
+  Map<String, FilmList> _firstPages = {};
 
   @override
   void initState() {
@@ -147,7 +147,7 @@ class _BookmarksState extends ConsumerState<_Bookmarks> {
       if (!mounted || generation != _generation) return;
       setState(() {
         _bookmarks = bookmarks;
-        _firstPage = bookmarks.isEmpty ? null : bookmarks.first.filmList;
+        _firstPages = {for (final b in bookmarks) b.id: ?b.filmList};
         _version++;
       });
     } catch (error) {
@@ -157,11 +157,8 @@ class _BookmarksState extends ConsumerState<_Bookmarks> {
   }
 
   Future<FilmList> _fetch(MenuItem menu, int page) {
-    final FilmList? first = _firstPage;
-    if (first != null && page == 1 && menu.id == _bookmarks?.first.id) {
-      _firstPage = null;
-      return Future.value(first);
-    }
+    final FilmList? first = page == 1 ? _firstPages.remove(menu.id) : null;
+    if (first != null) return Future.value(first);
     return ref.read(apiProvider).getBookmarkedFilms(Bookmark(id: menu.id, title: menu.title), page);
   }
 
