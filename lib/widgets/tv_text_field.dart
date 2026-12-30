@@ -12,16 +12,33 @@ import 'film_card_tile.dart' show kFocusAnimation;
 /// room for the keyboard themselves (see showTvDialog).
 final ValueNotifier<TvTextFieldState?> tvEditingField = ValueNotifier(null);
 
+const MethodChannel _ime = MethodChannel('lumen/ime');
+
+/// How long a keyboard may take to open and to start taking the keys of the remote: that
+/// is seconds on a slow TV.
+const Duration _kKeyboardOpening = Duration(seconds: 4);
+
+/// Whether the keyboard is on the screen; null when the system does not tell (Android 10
+/// and older).
+Future<bool?> _isKeyboardShown() async {
+  try {
+    return await _ime.invokeMethod<bool>('isShown');
+  } on MissingPluginException {
+    return null;
+  }
+}
+
 /// Keyboard visibility from the platform (ImeChannel.kt, Android 11+ only): a keyboard
 /// closed with Back ends the editing.
 void _listenToKeyboard() {
   int events = 0;
   bool shown = false;
-  const MethodChannel('lumen/ime').setMethodCallHandler((call) async {
+  _ime.setMethodCallHandler((call) async {
     if (call.method != 'visibility') return;
     final int event = ++events;
     if (call.arguments != false) {
       shown = true;
+      tvEditingField.value?._opening?.cancel();
       return;
     }
     // A "hidden" without a keyboard shown before is no close (a keyboard that is still
@@ -95,6 +112,14 @@ class TvTextFieldState extends State<TvTextField> {
 
   bool get editing => _editing;
 
+  /// Runs until the keyboard asked for is there, or should be.
+  Timer? _opening;
+
+  void _expectKeyboard() {
+    _opening?.cancel();
+    _opening = Timer(_kKeyboardOpening, () {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -109,6 +134,7 @@ class TvTextFieldState extends State<TvTextField> {
   @override
   void dispose() {
     if (tvEditingField.value == this) tvEditingField.value = null;
+    _opening?.cancel();
     _fieldNode.dispose();
     _ownBoxNode?.dispose();
     super.dispose();
@@ -118,6 +144,7 @@ class TvTextFieldState extends State<TvTextField> {
   void startEditing({int? caret}) {
     if (caret != null) _holdCaret(caret);
     _fieldNode.canRequestFocus = true;
+    _expectKeyboard();
     _setEditing(true);
     _fieldNode.requestFocus();
     // Once a dialog has moved out of the keyboard's way, scroll this field into view.
@@ -190,6 +217,16 @@ class TvTextFieldState extends State<TvTextField> {
     }
   }
 
+  /// The D-pad was pressed while editing. The keyboard takes such a key itself, so one that
+  /// got here means it was closed (with Back, which the app never sees): the D-pad goes back
+  /// to moving focus. Unless the keyboard is only just opening, or is there and let the key
+  /// through: giving up the field then would close it as soon as a letter is looked for.
+  Future<void> _onDirection(TraversalDirection direction) async {
+    if (_opening?.isActive ?? false) return;
+    if (await _isKeyboardShown() ?? false) return;
+    if (mounted) _stopEditing(move: direction);
+  }
+
   KeyEventResult _onFieldKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final LogicalKeyboardKey key = event.logicalKey;
@@ -197,9 +234,6 @@ class TvTextFieldState extends State<TvTextField> {
       _stopEditing();
       return KeyEventResult.handled;
     }
-    // While a TV keyboard is up it takes every D-pad key itself, so one arriving here
-    // means it was closed (with Back, which the app never sees): the D-pad goes back to
-    // moving focus, and OK opens the keyboard again.
     final TraversalDirection? direction = switch (key) {
       LogicalKeyboardKey.arrowUp => TraversalDirection.up,
       LogicalKeyboardKey.arrowDown => TraversalDirection.down,
@@ -208,10 +242,12 @@ class TvTextFieldState extends State<TvTextField> {
       _ => null,
     };
     if (direction != null) {
-      _stopEditing(move: direction);
+      _onDirection(direction);
       return KeyEventResult.handled;
     }
+    // Opens the keyboard again.
     if (key == LogicalKeyboardKey.select) {
+      _expectKeyboard();
       SystemChannels.textInput.invokeMethod<void>('TextInput.show');
       return KeyEventResult.handled;
     }
