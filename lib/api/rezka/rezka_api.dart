@@ -445,8 +445,16 @@ class RezkaApi {
     return _parse(() => parseBookmarksPage(html));
   }
 
-  Future<FilmList> getBookmarkedFilms(Bookmark bookmark, int page) =>
-      getFilms(page, path: '/favorites/${bookmark.id}');
+  Future<FilmList> getBookmarkedFilms(Bookmark bookmark, int page) async {
+    final String id = bookmark.id;
+    final String html;
+    try {
+      html = await _get('/favorites/$id/page/$page/');
+    } on NotFoundException {
+      return FilmList.empty;
+    }
+    return _parse(() => parseBookmarkedFilmsPage(html, id));
+  }
 
   Future<void> addBookmark(String filmId, String bookmarkId) async {
     final Map<String, dynamic>? res = await _postJson(
