@@ -532,5 +532,8 @@
   "Videos are requested as if you were not logged in, everything else stays with your account. Useful if it plays nothing without premium.": "Videos are requested as if you were not logged in, everything else stays with your account. Useful if it plays nothing without premium.",
   "In the official mode they are taken from the provider above.": "In the official mode they are taken from the provider above.",
   "Not used while videos are requested without an account.": "Not used while videos are requested without an account.",
-  "Pick a working provider first: {{provider}} does not answer": "Pick a working provider first: {{provider}} does not answer"
+  "Pick a working provider first: {{provider}} does not answer": "Pick a working provider first: {{provider}} does not answer",
+  "Compatibility mode": "Compatibility mode",
+  "Draws the interface the old way. Turn it on if pictures are missing or look wrong.": "Draws the interface the old way. Turn it on if pictures are missing or look wrong.",
+  "The app will restart.": "The app will restart."
 }
