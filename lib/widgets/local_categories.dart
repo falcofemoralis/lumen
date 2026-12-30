@@ -67,9 +67,7 @@ class _NewCategoryDialogState extends ConsumerState<_NewCategoryDialog> {
             maxLength: _maxTitleLength,
             textInputAction: TextInputAction.done,
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            spacing: 12,
+          DialogButtons(
             children: [
               TvButton(label: t('Cancel'), onPressed: () => Navigator.of(context).pop()),
               TvButton(label: t('Create'), onPressed: _create),

@@ -104,9 +104,7 @@ Future<bool> showTvConfirm(
               ),
             ),
           const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            spacing: 12,
+          DialogButtons(
             children: [
               TvButton(
                 label: t('Cancel'),
@@ -124,6 +122,26 @@ Future<bool> showTvConfirm(
     ),
   );
   return result ?? false;
+}
+
+/// The buttons at the bottom of a dialog. What does not fit in one row goes on in another: the
+/// labels are long in some languages, and larger still with the font size of the system.
+class DialogButtons extends StatelessWidget {
+  const DialogButtons({super.key, required this.children, this.alignment = WrapAlignment.end});
+
+  final List<Widget> children;
+  final WrapAlignment alignment;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: alignment,
+          spacing: 12,
+          runSpacing: 12,
+          children: children,
+        ),
+      );
 }
 
 /// Keeps its content in the part of the screen the on-screen keyboard leaves free: the

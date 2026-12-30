@@ -537,5 +537,7 @@
   "Draws the interface the old way. Turn it on if pictures are missing or look wrong.": "Dibuja la interfaz como antes. Actívalo si las imágenes no aparecen o se ven mal.",
   "The app will restart.": "La aplicación se reiniciará.",
   "Listening…": "Escuchando…",
-  "Could not make out what was said. Try again.": "No se ha podido entender. Inténtalo de nuevo."
+  "Could not make out what was said. Try again.": "No se ha podido entender. Inténtalo de nuevo.",
+  "Next and Previous switch episodes": "Next y Previous cambian de episodio",
+  "These buttons of the remote go to another episode of a series instead of winding.": "En las series, estos botones del mando pasan a otro episodio en lugar de avanzar o retroceder."
 }

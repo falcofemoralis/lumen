@@ -69,6 +69,7 @@ class DeviceConfig {
     'playerSaveBrightness': false,
     'playerStopPlayOnButtonTV': false,
     'playerStopPlayShowInterfaceTV': true,
+    'playerTrackKeysEpisodesTV': false,
     'playerBackBufferTimeSetting': 30,
     'sortVoicesByRating': false,
     'checkForUpdates': true,

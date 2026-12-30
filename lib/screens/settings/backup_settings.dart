@@ -258,9 +258,7 @@ class _ExportDialogState extends State<_ExportDialog> {
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            spacing: 12,
+          DialogButtons(
             children: [
               TvButton(label: t('Cancel'), onPressed: () => Navigator.of(context).pop()),
               TvButton(

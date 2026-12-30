@@ -45,7 +45,9 @@ void main() {
       )
       .every((w) => w.opacity == 1);
 
-  Future<Offset> pump(WidgetTester tester) async {
+  Future<Offset> pump(WidgetTester tester, {bool switches = false, FilmVoice? voice}) async {
+    final MemoryStorage storage = MemoryStorage();
+    if (switches) storage.config.save(DeviceConfig.storageKey, {'playerTrackKeysEpisodesTV': true});
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(960, 540);
     addTearDown(tester.view.reset);
@@ -64,7 +66,7 @@ void main() {
 
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        storageProvider.overrideWithValue(MemoryStorage()),
+        storageProvider.overrideWithValue(storage),
         deviceProvider.overrideWithValue(testDevice),
         isTvProvider.overrideWithValue(true),
         apiProvider.overrideWithValue(_Api()),
@@ -73,7 +75,7 @@ void main() {
         home: PlayerScreen(
           film: testFilm('1'),
           video: const FilmVideo(streams: [FilmStream(url: '/film.mp4', quality: '720p')]),
-          voice: testVoice('56', '1', '2'),
+          voice: voice ?? testVoice('56', '1', '2'),
           isOffline: true,
         ),
       ),
@@ -178,6 +180,31 @@ void main() {
       expect(moved.abs(), greaterThan(10000));
     });
   }
+
+  testWidgets('Next and Previous switch the episode when the settings say so', (tester) async {
+    // The first episode of one: there is nowhere to go, which it says instead of winding.
+    final FilmVoice voice = testVoice('56', '1', '1').copyWith(seasons: const [
+      Season(seasonId: '1', name: '1', episodes: [Episode(episodeId: '1', name: '1')]),
+    ]);
+    final List<Object?> toasts = [];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('lumen/toast'),
+      (call) async => toasts.add(call.arguments),
+    );
+    await pump(tester, switches: true, voice: voice);
+    for (final key in [LogicalKeyboardKey.mediaTrackNext, LogicalKeyboardKey.mediaTrackPrevious]) {
+      toasts.clear();
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+      expect('$toasts', contains('No more episodes available'));
+    }
+    expect(seeks(), isEmpty);
+
+    // The keys made for winding still do.
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaRewind);
+    await settle(tester);
+    expect(seeks(), [50000]);
+  });
 
   testWidgets('the delete key of a remote goes to the beginning', (tester) async {
     await pump(tester);

@@ -606,12 +606,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       key == LogicalKeyboardKey.gameButtonA;
 
   /// The keys of a remote that wind just as its left and right do, wherever the focus is:
-  /// the ones for tracks too, as they did in the RN app.
-  static int? _seekDirection(LogicalKeyboardKey key) => switch (key) {
-        LogicalKeyboardKey.mediaTrackPrevious || LogicalKeyboardKey.mediaRewind => -1,
-        LogicalKeyboardKey.mediaTrackNext || LogicalKeyboardKey.mediaFastForward => 1,
+  /// the ones for tracks too, as they did in the RN app, unless the settings have them switch
+  /// the episode of a series.
+  int? _seekDirection(LogicalKeyboardKey key) => switch (key) {
+        LogicalKeyboardKey.mediaRewind => -1,
+        LogicalKeyboardKey.mediaFastForward => 1,
+        LogicalKeyboardKey.mediaTrackPrevious when !_trackKeysSwitch => -1,
+        LogicalKeyboardKey.mediaTrackNext when !_trackKeysSwitch => 1,
         _ => null,
       };
+
+  bool get _trackKeysSwitch => _film.hasSeasons && _config.flag('playerTrackKeysEpisodesTV');
 
   /// A press winds by the step of the settings, a held key goes on until it is let go.
   void _onSeekKey(KeyEvent event, int direction) {

@@ -537,5 +537,7 @@
   "Draws the interface the old way. Turn it on if pictures are missing or look wrong.": "Рисует интерфейс прежним способом. Включите, если картинки не видны или отображаются неправильно.",
   "The app will restart.": "Приложение перезапустится.",
   "Listening…": "Слушаю…",
-  "Could not make out what was said. Try again.": "Не удалось распознать речь. Попробуйте ещё раз."
+  "Could not make out what was said. Try again.": "Не удалось распознать речь. Попробуйте ещё раз.",
+  "Next and Previous switch episodes": "Кнопки Next и Previous переключают серии",
+  "These buttons of the remote go to another episode of a series instead of winding.": "В сериалах эти кнопки пульта переходят к другой серии, а не перематывают."
 }

@@ -537,5 +537,7 @@
   "Draws the interface the old way. Turn it on if pictures are missing or look wrong.": "Малює інтерфейс попереднім способом. Увімкніть, якщо картинок не видно або вони відображаються неправильно.",
   "The app will restart.": "Додаток перезапуститься.",
   "Listening…": "Слухаю…",
-  "Could not make out what was said. Try again.": "Не вдалося розпізнати мовлення. Спробуйте ще раз."
+  "Could not make out what was said. Try again.": "Не вдалося розпізнати мовлення. Спробуйте ще раз.",
+  "Next and Previous switch episodes": "Кнопки Next і Previous перемикають серії",
+  "These buttons of the remote go to another episode of a series instead of winding.": "У серіалах ці кнопки пульта переходять до іншої серії, а не перемотують."
 }

@@ -22,11 +22,16 @@ const String _clearance = 'techaro.lol-anubis-auth-site';
 class _Site implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
 
+  /// Instead of the usual one.
+  Map<String, Object?>? answer;
+
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
     requests.add(options);
     final Uri uri = options.uri;
-    final String text = uri.path.startsWith('/ajax/')
+    final String text = answer != null
+        ? jsonEncode(answer)
+        : uri.path.startsWith('/ajax/')
         ? jsonEncode({'success': true, 'url': '', 'thumbnails': '/thumbs/1', 'seasons': '', 'episodes': ''})
         : '<html><body><div class="b-post__title"><h1>Film</h1></div>'
             '<table class="b-post__info"><tr><td><h2>Жанр</h2></td>'
@@ -157,6 +162,19 @@ void main() {
     expect(site.last.uri.origin, _official);
     expect(site.last.headers['X-Hdrezka-Android-App'], '1');
     expect(site.cookies['dle_password'], 'main');
+  });
+
+  test('numbers the site sends as text are read', () async {
+    start(official: false);
+    site.answer = {'success': true, 'num': '8.75', 'votes': '1 234', 'count': '7', 'type': 'plus'};
+    final RatingResult rating = await api.postRating('1', 9);
+    expect((rating.num, rating.votes), (8.75, 1234));
+    expect((await api.postLike('1')).count, 7);
+
+    site.answer = {'success': true, 'num': 9, 'votes': 12, 'count': 3, 'type': 'plus'};
+    final RatingResult plain = await api.postRating('1', 9);
+    expect((plain.num, plain.votes), (9, 12));
+    expect((await api.postLike('1')).count, 3);
   });
 
   test('is off by default and part of the network settings of a backup', () {
